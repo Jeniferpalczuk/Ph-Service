@@ -1,4 +1,5 @@
 import type { Boleto, Convenio, FechamentoCaixa, Marmita, PagamentoFuncionario, Saida, Vale } from '@/types';
+import type { PixBB } from '@/lib/pix/import';
 
 export type DashboardRecords = {
     boletos: Boleto[];
@@ -8,6 +9,7 @@ export type DashboardRecords = {
     vales: Vale[];
     marmitas: Marmita[];
     folha: PagamentoFuncionario[];
+    pixBB?: PixBB[];
 };
 
 type Activity = {
@@ -61,6 +63,8 @@ export function buildDashboard(records: DashboardRecords, year: number, month: n
         add(item.data, 'receitas', caixaEntradas(item));
         if (!linkedCaixas.has(item.id.toLowerCase())) add(item.data, 'despesas', item.saidas);
     });
+    const pixBB = (records.pixBB ?? []).filter(item => item.incluir);
+    pixBB.forEach(item => add(new Date(item.recebidoEm), 'receitas', item.valorCentavos / 100));
     records.convenios.forEach((item) => {
         if (item.statusPagamento === 'pago') add(item.dataVencimento, 'receitas', item.valorBoleto);
     });
@@ -88,6 +92,10 @@ export function buildDashboard(records: DashboardRecords, year: number, month: n
         .reduce((total, item) => total + amount(item.valorBoleto), 0);
 
     const activities: Activity[] = [
+        ...pixBB.map(item => ({
+            id: `pix-bb-${item.id}`, date: new Date(item.recebidoEm), description: item.pagador,
+            category: 'Pix Banco do Brasil', value: item.valorCentavos / 100,
+        })),
         ...records.caixa.map((item) => ({
             id: `caixa-${item.id}`, date: item.data, description: `Fechamento de caixa — ${item.funcionario}`,
             category: 'Caixa', value: caixaEntradas(item) - amount(item.saidas),
@@ -119,6 +127,11 @@ export function buildDashboard(records: DashboardRecords, year: number, month: n
             && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
     }) : [];
 
+    const todayPixBB = todayIncluded ? pixBB.filter(item => {
+        const date = new Date(item.recebidoEm);
+        return date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
+    }) : [];
+
     return {
         chart, faturamento, despesas, saldo: faturamento - despesas, aReceber,
         boletosPendentes: boletosPendentes.length,
@@ -126,6 +139,8 @@ export function buildDashboard(records: DashboardRecords, year: number, month: n
         marmitasPendentes: marmitasPendentes.length,
         marmitasVendidas: records.marmitas.reduce((total, item) => total + amount(item.quantidade ?? 1), 0),
         activities, todayIncluded, todayCount: todayCaixas.length,
-        caixaHoje: todayCaixas.reduce((total, item) => total + caixaEntradas(item) - amount(item.saidas), 0),
+        todayPixBBCount: todayPixBB.length,
+        caixaHoje: todayCaixas.reduce((total, item) => total + caixaEntradas(item) - amount(item.saidas), 0)
+            + todayPixBB.reduce((total, item) => total + item.valorCentavos, 0) / 100,
     };
 }

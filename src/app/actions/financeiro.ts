@@ -248,6 +248,47 @@ export async function createCaixaAction(input: CreateCaixaInput): Promise<Action
 
         const supabase = await createClient();
         const saidaDescricao = parsed.data.saidaDescricao?.trim() || null;
+        const dataFechamento = formatDateForDB(parsed.data.data);
+        const entradas = { ...parsed.data.entradas };
+
+        // No caixa da tarde, cartões e Pix são os acumulados do dia.
+        // Grave somente o movimento do turno para não contar a manhã duas vezes.
+        if (parsed.data.turno === 'tarde') {
+            const { data: fechamentosManha, error: manhaError } = await supabase
+                .from('fechamentos_caixa')
+                .select('entrada_pix, entrada_credito, entrada_debito, entrada_alimentacao')
+                .eq('user_id', user.id)
+                .eq('data', dataFechamento)
+                .eq('turno', 'manha');
+
+            if (manhaError) {
+                return { success: false, error: formatDatabaseError(manhaError, 'Erro ao consultar o fechamento da manhã') };
+            }
+            if (!fechamentosManha?.length) {
+                return { success: false, error: 'Registre o fechamento da manhã desta data antes de fechar o caixa da tarde.' };
+            }
+
+            const meiosAcumulados = [
+                ['pix', 'entrada_pix', 'Pix'],
+                ['credito', 'entrada_credito', 'Crédito'],
+                ['debito', 'entrada_debito', 'Débito'],
+                ['alimentacao', 'entrada_alimentacao', 'Alimentação'],
+            ] as const;
+
+            for (const [campo, coluna, nome] of meiosAcumulados) {
+                // Calcule em centavos para evitar diferenças de ponto flutuante.
+                const totalDia = Math.round(entradas[campo] * 100);
+                const totalManha = fechamentosManha.reduce(
+                    (total, fechamento) => total + Math.round(Number(fechamento[coluna] ?? 0) * 100), 0
+                );
+                if (totalDia < totalManha) {
+                    const valorManha = (totalManha / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                    return { success: false, error: `${nome}: o total do dia não pode ser menor que o valor da manhã (${valorManha}). Confira o total informado.` };
+                }
+                entradas[campo] = (totalDia - totalManha) / 100;
+            }
+        }
+
         const fechamentoObservacoes = [
             parsed.data.observacoes,
             parsed.data.saidas > 0 && saidaDescricao ? `Saida lancada: ${saidaDescricao}` : null,
@@ -255,14 +296,14 @@ export async function createCaixaAction(input: CreateCaixaInput): Promise<Action
 
         const { data, error } = await supabase.from('fechamentos_caixa').insert({
             user_id: user.id,
-            data: formatDateForDB(parsed.data.data),
+            data: dataFechamento,
             funcionario: parsed.data.funcionario,
             turno: parsed.data.turno,
-            entrada_dinheiro: parsed.data.entradas.dinheiro,
-            entrada_pix: parsed.data.entradas.pix,
-            entrada_credito: parsed.data.entradas.credito,
-            entrada_debito: parsed.data.entradas.debito,
-            entrada_alimentacao: parsed.data.entradas.alimentacao,
+            entrada_dinheiro: entradas.dinheiro,
+            entrada_pix: entradas.pix,
+            entrada_credito: entradas.credito,
+            entrada_debito: entradas.debito,
+            entrada_alimentacao: entradas.alimentacao,
             saidas: parsed.data.saidas,
             observacoes: fechamentoObservacoes,
         }).select('id').single();

@@ -3,6 +3,7 @@ import { useBoletosList } from './useBoletos';
 import { useSaidasList } from './useSaidas';
 import { useConveniosList } from './useConvenios';
 import { useCaixaList } from './useCaixa';
+import { usePixBB } from './usePixBB';
 import { useValesList } from '../rh/useVales';
 import { useFolhaPagamentoList } from '../rh/useFolhaPagamento';
 
@@ -18,9 +19,10 @@ export function useDashboardStatistics(year: number, month: string | 'all') {
     const boletos = useBoletosList(queryParams);
     const convenios = useConveniosList(queryParams);
     const caixa = useCaixaList(queryParams);
+    const pixBB = usePixBB(startDate, endDate);
     const vales = useValesList(queryParams);
     const folha = useFolhaPagamentoList(queryParams);
-    const queries = [marmitas, saidas, boletos, convenios, caixa, vales, folha];
+    const queries = [marmitas, saidas, boletos, convenios, caixa, vales, folha, pixBB];
 
     return {
         isLoading: queries.some((query) => query.isLoading),
@@ -33,6 +35,7 @@ export function useDashboardStatistics(year: number, month: string | 'all') {
             boletos: boletos.data?.data || [],
             convenios: convenios.data?.data || [],
             caixa: caixa.data?.data || [],
+            pixBB: pixBB.data?.data || [],
             vales: vales.data?.data || [],
             folha: folha.data?.data || [],
         },

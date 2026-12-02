@@ -1,0 +1,14 @@
+.pix-bb-panel { background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; }
+.pix-bb-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.pix-bb-panel h2 { font-size: 1.125rem; margin: 0; }
+.pix-bb-panel h3 { font-size: 1rem; margin: 1.5rem 0 0.75rem; }
+.pix-bb-panel p { line-height: 1.5; max-width: 75ch; margin: 0.75rem 0; }
+.pix-bb-panel a { color: var(--primary); text-decoration: underline; text-underline-offset: 0.2em; }
+.pix-bb-panel input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--primary); cursor: pointer; }
+.pix-bb-table-wrap { overflow: auto; max-height: 28rem; margin-top: 1rem; }
+.pix-bb-table-wrap table { min-width: 560px; }
+.pix-bb-table-wrap th { color: var(--text-secondary); font-size: 0.8rem; }
+.pix-bb-table-wrap td { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.pix-bb-error { color: var(--text-primary); font-weight: 600; }
+.pix-bb-panel :is(button, a, input, textarea, summary):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+@media (max-width: 600px) { .pix-bb-panel { padding: 1rem; } .pix-bb-heading button { width: 100%; justify-content: center; } }

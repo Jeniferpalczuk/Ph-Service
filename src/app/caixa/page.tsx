@@ -10,6 +10,9 @@ import {
 } from '@/hooks/financeiro/useCaixa';
 import { useFuncionariosDropdown } from '@/hooks/cadastros/useDropdown';
 import { MoneyInput } from '@/components/MoneyInput';
+import PixBBPanel from '@/components/PixBBPanel';
+import { usePixBB } from '@/hooks/financeiro/usePixBB';
+import { sumPixBB } from '@/lib/pix/import';
 import { TableSkeleton } from '@/components/ui/Skeleton';
 import { Pagination } from '@/components/ui/Pagination';
 import { toast } from 'react-hot-toast';
@@ -73,6 +76,7 @@ export default function CaixaPage() {
 
     // Fetch Totais do período
     const { data: summary } = useCaixaSummary(`${selectedMonth}-01`, `${selectedMonth}-${lastDay}`);
+    const pixBB = usePixBB(`${selectedMonth}-01`, `${selectedMonth}-${lastDay}`);
 
     // Fetch Funcionários
     const {
@@ -222,7 +226,7 @@ export default function CaixaPage() {
         return months;
     }, []);
 
-    const saldoLiquido = (summary?.entradas || 0) - (summary?.saidas || 0);
+    const saldoLiquido = (summary?.entradas || 0) - (summary?.saidas || 0) + sumPixBB(pixBB.data?.data ?? []);
     const hasSaidaValue = (Number(formData.saidas) || 0) > 0;
 
     return (
@@ -233,7 +237,7 @@ export default function CaixaPage() {
                     <div className="modern-header-title">Fechamento de Caixa</div>
                     <div className="modern-header-badges">
                         <div className="modern-badge-summary success">
-                            Saldo: {saldoLiquido.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                            Saldo: {pixBB.data && !pixBB.isError && summary ? saldoLiquido.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—'}
                         </div>
                     </div>
                 </div>
@@ -267,6 +271,8 @@ export default function CaixaPage() {
                     </select>
                 </div>
             </div>
+
+            <PixBBPanel startDate={`${selectedMonth}-01`} endDate={`${selectedMonth}-${lastDay}`} />
 
             <div className="modern-table-container card" style={{ padding: '0' }}>
                 {isLoadingCaixa ? (
@@ -403,12 +409,19 @@ export default function CaixaPage() {
                             </div>
 
                             <div style={{ marginBottom: '1rem', fontWeight: 700, fontSize: '0.8rem', color: '#64748b' }}>ENTRADAS</div>
+                            {formData.turno === 'tarde' && (
+                                <p className="field-hint" id="caixa-totais-dia-hint">
+                                    Informe o total do dia em Pix PagBank, débito, crédito e alimentação.
+                                    Ao salvar, o sistema desconta os valores da manhã da mesma data e registra apenas a diferença da tarde.
+                                    O fechamento da manhã precisa estar salvo. Dinheiro e saídas devem ser apenas do turno da tarde.
+                                </p>
+                            )}
                             <div className="grid-3">
                                 <div className="form-group"><label>Dinheiro</label><MoneyInput value={formData.dinheiro} onChange={v => setFormData({ ...formData, dinheiro: v.toString() })} /></div>
-                                <div className="form-group"><label>Pix</label><MoneyInput value={formData.pix} onChange={v => setFormData({ ...formData, pix: v.toString() })} /></div>
-                                <div className="form-group"><label>Debito</label><MoneyInput value={formData.debito} onChange={v => setFormData({ ...formData, debito: v.toString() })} /></div>
-                                <div className="form-group"><label>Credito</label><MoneyInput value={formData.credito} onChange={v => setFormData({ ...formData, credito: v.toString() })} /></div>
-                                <div className="form-group"><label>Alimentação</label><MoneyInput value={formData.alimentacao} onChange={v => setFormData({ ...formData, alimentacao: v.toString() })} /></div>
+                                <div className="form-group"><label htmlFor="caixa-pix">Pix PagBank{formData.turno === 'tarde' ? ' (total do dia)' : ''}</label><MoneyInput id="caixa-pix" aria-describedby={formData.turno === 'tarde' ? 'caixa-totais-dia-hint' : undefined} value={formData.pix} onChange={v => setFormData({ ...formData, pix: v.toString() })} /></div>
+                                <div className="form-group"><label htmlFor="caixa-debito">Débito{formData.turno === 'tarde' ? ' (total do dia)' : ''}</label><MoneyInput id="caixa-debito" aria-describedby={formData.turno === 'tarde' ? 'caixa-totais-dia-hint' : undefined} value={formData.debito} onChange={v => setFormData({ ...formData, debito: v.toString() })} /></div>
+                                <div className="form-group"><label htmlFor="caixa-credito">Crédito{formData.turno === 'tarde' ? ' (total do dia)' : ''}</label><MoneyInput id="caixa-credito" aria-describedby={formData.turno === 'tarde' ? 'caixa-totais-dia-hint' : undefined} value={formData.credito} onChange={v => setFormData({ ...formData, credito: v.toString() })} /></div>
+                                <div className="form-group"><label htmlFor="caixa-alimentacao">Alimentação{formData.turno === 'tarde' ? ' (total do dia)' : ''}</label><MoneyInput id="caixa-alimentacao" aria-describedby={formData.turno === 'tarde' ? 'caixa-totais-dia-hint' : undefined} value={formData.alimentacao} onChange={v => setFormData({ ...formData, alimentacao: v.toString() })} /></div>
                                 <div className="form-group">
                                     <label htmlFor="caixa-saidas">Saídas</label>
                                     <MoneyInput

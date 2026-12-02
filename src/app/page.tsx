@@ -98,7 +98,8 @@ export default function DashboardPage() {
         {!dashboard.todayIncluded ? <p>O período selecionado não inclui hoje.</p>
           : dashboard.todayCount ? <p>{plural(dashboard.todayCount, 'fechamento registrado', 'fechamentos registrados')}</p>
             : <p>Nenhum fechamento registrado hoje.</p>}
-        {dashboard.todayCount > 0 && <strong>{currency.format(dashboard.caixaHoje)}</strong>}
+        {dashboard.todayPixBBCount > 0 && <p>{plural(dashboard.todayPixBBCount, 'Pix BB incluído', 'Pix BB incluídos')}</p>}
+        {(dashboard.todayCount > 0 || dashboard.todayPixBBCount > 0) && <strong>{currency.format(dashboard.caixaHoje)}</strong>}
       </div>
       <Link href="/caixa" className="dashboard-outline-link">Abrir caixa <LuChevronRight aria-hidden="true" /></Link>
     </section>
