@@ -1,0 +1,61 @@
+/* Keep Tailwind scoped to opt-in utilities. Legacy modules have their own reset. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source(none);
+@source "../components";
+@source "./page.tsx";
+
+:root {
+  --shell-blue: #145bea;
+  --shell-link: #1157db;
+  --shell-tint: #ebf2ff;
+  --shell-shadow: 0 3px 6px rgb(30 55 102 / 2%), 0 10px 28px rgb(30 55 102 / 4%);
+  --shell-font: "Inter Variable", var(--font-sans);
+}
+
+[data-theme="dark"] {
+  --shell-link: #8ab6ff;
+  --shell-tint: #193362;
+  --shell-shadow: 0 6px 16px rgb(0 7 24 / 12%);
+}
+
+.app-layout, .shell-menu, .shell-search, .shell-popover {
+  font-family: var(--shell-font);
+}
+
+.app-layout { --spacing-main: clamp(20px, 2.1vw, 36px); }
+.app-layout .main-container { height: 100dvh; }
+.app-layout .main-content { padding-top: 12px; }
+.app-layout :is(button, a):focus-visible, .shell-menu :focus-visible, .shell-popover :focus-visible,
+.shell-search :focus-visible { outline: 2px solid var(--shell-link); outline-offset: 2px; }
+
+.shell-overlay {
+  position: fixed;
+  z-index: 401;
+  inset: 0;
+  background: rgb(8 22 51 / 38%);
+}
+
+.shell-popover, .shell-search {
+  z-index: 402;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-lg);
+}
+
+.shell-popover { padding: 16px; font-size: .875rem; }
+.shell-popover a { color: var(--shell-link); }
+.shell-popover a:hover { text-decoration: underline; }
+.shell-popover p { font-size: .8125rem; }
+
+@media (max-width: 900px) {
+  .app-layout .main-container { height: auto; min-height: 100dvh; }
+  .app-layout .main-content { padding: 12px 16px calc(24px + env(safe-area-inset-bottom)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-layout .main-content { animation: none; }
+  :is(.app-layout, .shell-menu, .shell-popover, .shell-search) * { transition-duration: 0s; }
+}

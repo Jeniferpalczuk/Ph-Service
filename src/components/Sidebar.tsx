@@ -1,122 +1,103 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import Image from 'next/image';
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import * as Dialog from '@radix-ui/react-dialog';
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import BrandLogo from '@/components/BrandLogo';
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
 import { isAdminUser } from '@/lib/admin';
-import type { AppModuleKey } from '@/lib/modules';
-import {
-    LuLayoutDashboard,
-    LuHandshake,
-    LuBarcode,
-    LuCalculator,
-    LuTrendingDown,
-    LuDollarSign,
-    LuUtensils,
-    LuUsers,
-    LuSettings,
-    LuLogOut,
-    LuBell,
-    LuUsersRound,
-} from 'react-icons/lu';
 import { useBoletosStats } from '@/hooks/financeiro/useBoletos';
+import { navigationGroups } from './navigation';
 import './Sidebar.css';
 
-const moduleIcons: Record<AppModuleKey, ReactNode> = {
-    convenios: <LuHandshake size={22} />,
-    boletos: <LuBarcode size={22} />,
-    caixa: <LuCalculator size={22} />,
-    saidas: <LuTrendingDown size={22} />,
-    vales: <LuDollarSign size={22} />,
-    marmitas: <LuUtensils size={22} />,
-    pagamentos: <LuUsers size={22} />,
-};
-
-export default function Sidebar() {
+function MenuContent({ onToggle, collapsed = false, onNavigate }: {
+    onToggle?: () => void;
+    collapsed?: boolean;
+    onNavigate?: () => void;
+}) {
     const pathname = usePathname();
     const { logout, user } = useAuth();
     const { visibleModules } = useApp();
-    const { data: stats } = useBoletosStats();
-
-    const menuItems = [
-        { icon: <LuLayoutDashboard size={22} />, label: 'Dashboard', href: '/' },
-        ...visibleModules.map((module) => ({
-            icon: moduleIcons[module.key],
-            label: module.shortLabel,
-            href: module.href,
-        })),
-        { icon: <LuUsersRound size={22} />, label: 'Funcionários', href: '/funcionarios' },
-        { icon: <LuSettings size={22} />, label: 'Config.', href: '/cadastros' },
-    ];
-
-    const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Usuário';
-    const isAdmin = isAdminUser(user);
-    const overdueCount = stats?.quantidadeVencido || 0;
+    const { data } = useBoletosStats();
+    const overdue = data?.quantidadeVencido ?? 0;
+    const name = String(user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Usuário');
+    const toggleLabel = collapsed ? 'Expandir menu' : 'Recolher menu';
+    const reduceMotion = useReducedMotion();
 
     return (
-        <aside className="sidebar">
+        <>
             <div className="sidebar-header">
-                <div className="sidebar-brand">
-                    <div className="sidebar-logo">
-                        <Image src="/ph-service-logo-new.png" alt="PH Service" width={76} height={76} className="sidebar-logo-image" priority />
-                    </div>
-                    <div className="sidebar-brand-copy">
-                        <strong>PH Service</strong>
-                        <span>Gestão operacional</span>
-                    </div>
-                </div>
-            </div>
-
-            <div className="sidebar-profile">
-                <div className="profile-avatar">
-                    {userName.charAt(0).toUpperCase()}
-                </div>
-                <div className="profile-info">
-                    <span className="profile-name">{userName}</span>
-                    <span className="profile-role">
-                        {isAdmin ? 'Administrador' : 'Operador'}
-                    </span>
-                </div>
+                {!collapsed && <Link href="/" onClick={onNavigate}><BrandLogo className="sidebar-logo-image" priority /></Link>}
+                {onToggle ? (
+                    <button type="button" onClick={onToggle} title={toggleLabel} aria-label={toggleLabel} aria-expanded={!collapsed}>
+                        {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+                    </button>
+                ) : <Dialog.Close aria-label="Fechar menu"><X size={20} /></Dialog.Close>}
             </div>
 
             <nav className="sidebar-nav" aria-label="Navegação principal">
-                <span className="sidebar-nav-label">Menu principal</span>
-                {menuItems.map((item) => (
-                    <Link
-                        key={item.href}
-                        href={item.href}
-                        aria-current={pathname === item.href ? 'page' : undefined}
-                        className={`sidebar-nav-item ${pathname === item.href ? 'active' : ''}`}
-                    >
-                        <span className="nav-item-icon">{item.icon}</span>
-                        <span className="nav-item-label">{item.label}</span>
-                    </Link>
+                {navigationGroups(visibleModules).map(group => (
+                    <div key={group.title} className="sidebar-group">
+                        {!collapsed && <span className="sidebar-nav-label">{group.title}</span>}
+                        {group.items.map(({ href, icon: Icon, label }) => {
+                            const active = pathname === href;
+                            const count = href === '/boletos' ? overdue : 0;
+                            const title = count ? `${label} (${count} em atraso)` : label;
+                            return (
+                                <Link key={href} href={href} onClick={onNavigate} className="sidebar-nav-item"
+                                    aria-label={title} title={collapsed || count ? title : undefined}
+                                    aria-current={active ? 'page' : undefined}>
+                                    {active && <motion.span className="sidebar-selection" layoutId="active-module"
+                                        transition={{ duration: reduceMotion ? 0 : .22, ease: [0.2, 0.8, 0.2, 1] }} />}
+                                    <Icon size={19} aria-hidden />
+                                    {!collapsed && label}
+                                    {!!count && !collapsed && <span className="sidebar-count">{count}</span>}
+                                </Link>
+                            );
+                        })}
+                    </div>
                 ))}
             </nav>
 
-            <div className="sidebar-footer">
-                <div className="new-requests-card">
-                    <div className="card-header">
-                        <div className="bell-icon">
-                            <LuBell size={18} />
-                            {overdueCount > 0 && <span className="notification-dot"></span>}
-                        </div>
-                        <LuSettings size={18} className="more-icon" />
+            <div className="sidebar-profile">
+                {!collapsed && <>
+                    <span className="sidebar-avatar">{name.charAt(0).toUpperCase()}</span>
+                    <div className="tw:min-w-0 tw:grow">
+                        <strong className="tw:block tw:truncate" title={name}>{name}</strong>
+                        <span>{isAdminUser(user) ? 'Administrador' : 'Operador'}</span>
                     </div>
-                    <div className="card-body">
-                        <h4>{overdueCount > 0 ? `${overdueCount} Boletos Vencidos` : 'Tudo em dia!'}</h4>
-                        <p>{overdueCount > 0 ? 'Existem boletos que precisam de sua atenção.' : 'Não há pendências críticas no momento.'}</p>
-                    </div>
-                </div>
-
-                <button className="sidebar-logout" onClick={logout}>
-                    <LuLogOut size={20} />
-                    <span>Sair do Sistema</span>
-                </button>
+                </>}
+                <button type="button" title="Sair do sistema" aria-label="Sair do sistema" onClick={logout}><LogOut size={18} /></button>
             </div>
+        </>
+    );
+}
+
+export default function Sidebar() {
+    const [collapsed, setCollapsed] = useState(false);
+    return (
+        <aside className="shell-menu sidebar" data-collapsed={collapsed}>
+            <MenuContent collapsed={collapsed} onToggle={() => setCollapsed(value => !value)} />
         </aside>
+    );
+}
+
+export function MobileMenu() {
+    const [open, setOpen] = useState(false);
+    return (
+        <Dialog.Root open={open} onOpenChange={setOpen}>
+            <Dialog.Trigger className="topbar-action mobile-trigger" aria-label="Abrir menu"><Menu size={20} /></Dialog.Trigger>
+            <Dialog.Portal>
+                <Dialog.Overlay className="shell-overlay" />
+                <Dialog.Content className="shell-menu mobile-menu" aria-describedby={undefined}>
+                    <Dialog.Title className="tw:sr-only">Menu principal</Dialog.Title>
+                    <MenuContent onNavigate={() => setOpen(false)} />
+                </Dialog.Content>
+            </Dialog.Portal>
+        </Dialog.Root>
     );
 }
