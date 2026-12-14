@@ -19,15 +19,14 @@
   --shell-shadow: 0 6px 16px rgb(0 7 24 / 12%);
 }
 
-.app-layout, .shell-menu, .shell-search, .shell-popover {
+.app-layout, .shell-menu, .shell-popover {
   font-family: var(--shell-font);
 }
 
 .app-layout { --spacing-main: clamp(20px, 2.1vw, 36px); }
 .app-layout .main-container { height: 100dvh; }
 .app-layout .main-content { padding-top: 12px; }
-.app-layout :is(button, a):focus-visible, .shell-menu :focus-visible, .shell-popover :focus-visible,
-.shell-search :focus-visible { outline: 2px solid var(--shell-link); outline-offset: 2px; }
+.app-layout :is(button, a):focus-visible, .shell-menu :focus-visible, .shell-popover :focus-visible { outline: 2px solid var(--shell-link); outline-offset: 2px; }
 
 .shell-overlay {
   position: fixed;
@@ -36,7 +35,7 @@
   background: rgb(8 22 51 / 38%);
 }
 
-.shell-popover, .shell-search {
+.shell-popover {
   z-index: 402;
   border: 1px solid var(--border);
   border-radius: 18px;
@@ -57,5 +56,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .app-layout .main-content { animation: none; }
-  :is(.app-layout, .shell-menu, .shell-popover, .shell-search) * { transition-duration: 0s; }
+  :is(.app-layout, .shell-menu, .shell-popover) * { transition-duration: 0s; }
 }

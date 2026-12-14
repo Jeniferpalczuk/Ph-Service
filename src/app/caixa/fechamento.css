@@ -1,0 +1,16 @@
+.caixa-turno, .caixa-valores {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--modal-gap);
+}
+.caixa-valores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.app-modal .caixa-valores .form-group label { margin-top: auto; }
+.caixa-valores label span { display: block; color: var(--text-secondary); font-size: .76rem; font-weight: 500; }
+.caixa-valores input { font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+    .caixa-turno { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+    .caixa-valores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 374px) {
+    .caixa-turno { grid-template-columns: 1fr; }
+}

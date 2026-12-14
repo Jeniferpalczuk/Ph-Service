@@ -7,6 +7,7 @@ import { AppProvider } from '@/context/AppContext';
 import { QueryProvider } from '@/providers/QueryProvider';
 import Sidebar from '@/components/Sidebar';
 import TopBar from '@/components/TopBar';
+import { DeleteConfirmationProvider } from '@/components/ui/DeleteConfirmation';
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
     const { isAuthenticated, loading } = useAuth();
@@ -46,7 +47,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
                 <TopBar />
                 <main className="main-content">
                     <div className="content-inner">
-                        {children}
+                        <DeleteConfirmationProvider key={pathname}>{children}</DeleteConfirmationProvider>
                     </div>
                 </main>
             </div>

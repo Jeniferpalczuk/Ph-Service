@@ -1,0 +1,36 @@
+.app-modal .import-table-wrapper { overflow-x: auto; }
+.app-modal .import-table { table-layout: fixed; min-width: 980px; }
+.app-modal .import-table th:first-child { width: 50px; }
+.app-modal .import-table th:nth-child(2) { width: 21%; }
+.app-modal .import-table th:nth-child(5) { width: 18%; }
+.app-modal .import-table :is(th, td) { padding: 10px 6px; }
+.app-modal .import-table td:first-child { text-align: center; }
+.app-modal .import-table .import-warnings { min-width: 0; white-space: normal; }
+@media (max-width: 1050px) {
+    .app-modal[data-size="table"] { --modal-width: 620px; }
+    .app-modal .import-table { min-width: 0; }
+    .app-modal .import-table-wrapper { border: 0; }
+    .import-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .import-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--modal-gap);
+        padding: var(--modal-gap) 0;
+    }
+    .import-table tbody tr + tr { border-top: 1px solid var(--border); }
+    .app-modal .import-table tbody tr td { padding: 0; border: 0; white-space: normal; background: transparent; }
+    .import-table td[data-label]:not(:first-child)::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 6px;
+        color: var(--text-primary);
+        font-weight: 620;
+        font-size: .84rem;
+    }
+    .import-table td:first-child, .import-table td:nth-child(2), .import-table td:last-child { grid-column: 1 / -1; }
+    .import-table td:first-child { display: flex; align-items: center; gap: 8px; }
+    .import-table td:first-child::after { content: 'Selecionar boleto'; }
+}
+@media (max-width: 480px) {
+    .import-table tbody tr { grid-template-columns: minmax(0, 1fr); }
+}

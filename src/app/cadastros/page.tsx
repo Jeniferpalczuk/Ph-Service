@@ -1,5 +1,8 @@
 'use client';
 
+import { AppModal } from '@/components/ui/AppModal';
+import { useConfirmDelete } from '@/components/ui/DeleteConfirmation';
+
 import { useState } from 'react';
 import Link from 'next/link';
 import { Cliente, Fornecedor } from '@/types';
@@ -35,7 +38,6 @@ import {
     LuPlus,
     LuPencil,
     LuTrash2,
-    LuX,
     LuArrowLeft,
     LuArrowRight,
     LuPhone,
@@ -62,6 +64,7 @@ const moduleIcons: Record<AppModuleKey, typeof LuHandshake> = {
 
 
 export default function CadastrosPage() {
+    const confirmDelete = useConfirmDelete();
     const { user } = useAuth();
     const {
         moduleVisibility,
@@ -162,7 +165,7 @@ export default function CadastrosPage() {
 
     const handleDeleteCliente = async (id: string, e?: React.MouseEvent) => {
         e?.stopPropagation();
-        if (confirm('Excluir este cliente permanentemente?')) {
+        if (await confirmDelete('Excluir este cliente permanentemente?')) {
             try {
                 await deleteClienteMutation.mutateAsync(id);
                 toast.success('Cliente excluído com sucesso!');
@@ -210,7 +213,7 @@ export default function CadastrosPage() {
 
     const handleDeleteFornec = async (id: string, e?: React.MouseEvent) => {
         e?.stopPropagation();
-        if (confirm('Excluir este fornecedor permanentemente?')) {
+        if (await confirmDelete('Excluir este fornecedor permanentemente?')) {
             try {
                 await deleteFornecedorMutation.mutateAsync(id);
                 toast.success('Fornecedor excluído com sucesso!');
@@ -545,104 +548,68 @@ export default function CadastrosPage() {
 
             {/* MODAL CLIENTE (Standardized) */}
             {showClienteModal && (
-                <div className="modal-overlay" onClick={resetClienteForm}>
-                    <div className="modal-content card" onClick={e => e.stopPropagation()}>
-                        <div className="modal-header">
-                            <div>
-                                <h2>{editingCliente ? 'Editar' : 'Novo'} Cliente</h2>
-                                <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '4px 0 0 0' }}>Cadastre um novo cliente ou empresa parceira</p>
-                            </div>
-                            <button className="modal-close" onClick={resetClienteForm}><LuX size={18} /></button>
-                        </div>
-
-                        <form onSubmit={handleClienteSubmit}>
-                            <div className="modal-body">
-                                <div className="form-group">
-                                    <label>Nome / Razão Social *</label>
-                                    <input required value={clienteData.nome} onChange={e => setClienteData({ ...clienteData, nome: e.target.value })} />
-                                </div>
-                                <div className="form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                                    <div className="form-group">
-                                        <label>Tipo de Cliente *</label>
-                                        <select value={clienteData.tipo} onChange={e => setClienteData({ ...clienteData, tipo: e.target.value as Cliente['tipo'] })}>
-                                            <option value="empresa">Empresa</option>
-                                            <option value="pessoa_fisica">Pessoa Física (PF)</option>
-                                        </select>
-                                    </div>
-                                    <div className="form-group">
-                                        <label>Telefone</label>
-                                        <input value={clienteData.telefone} onChange={e => setClienteData({ ...clienteData, telefone: e.target.value })} />
-                                    </div>
-                                </div>
-                                <div className="form-group">
-                                    <label>Endereço Completo</label>
-                                    <input value={clienteData.endereco} onChange={e => setClienteData({ ...clienteData, endereco: e.target.value })} placeholder="Rua, Número, Bairro, Cidade..." />
-                                </div>
-                            </div>
-
-                            <div className="modal-actions">
-                                <button type="button" className="btn-secondary" onClick={resetClienteForm}>Cancelar</button>
-                                <button
-                                    type="submit"
-                                    className="btn-primary"
-                                    disabled={createClienteMutation.isPending || updateClienteMutation.isPending}
-                                >
-                                    {(createClienteMutation.isPending || updateClienteMutation.isPending) ? 'Salvando...' : (editingCliente ? 'Salvar Alterações' : 'Cadastrar Cliente')}
-                                </button>
-                            </div>
-                        </form>
+                <AppModal
+                    title={editingCliente ? 'Editar Cliente' : 'Novo Cliente'}
+                    description="Cadastre um novo cliente ou empresa parceira"
+                    onClose={resetClienteForm}
+                    onSubmit={handleClienteSubmit}
+                    busy={createClienteMutation.isPending || updateClienteMutation.isPending}
+                    confirmLabel={(createClienteMutation.isPending || updateClienteMutation.isPending) ? 'Salvando...' : (editingCliente ? 'Salvar Alterações' : 'Cadastrar Cliente')}
+                >
+                    <div className="form-group">
+                        <label htmlFor="cliente-nome">Nome / Razão Social *</label>
+                        <input id="cliente-nome" required value={clienteData.nome} onChange={e => setClienteData({ ...clienteData, nome: e.target.value })} />
                     </div>
-                </div>
+                    <div className="modal-row">
+                        <div className="form-group">
+                            <label htmlFor="cliente-tipo">Tipo de Cliente *</label>
+                            <select id="cliente-tipo" value={clienteData.tipo} onChange={e => setClienteData({ ...clienteData, tipo: e.target.value as Cliente['tipo'] })}>
+                                <option value="empresa">Empresa</option>
+                                <option value="pessoa_fisica">Pessoa Física (PF)</option>
+                            </select>
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="cliente-telefone">Telefone</label>
+                            <input id="cliente-telefone" value={clienteData.telefone} onChange={e => setClienteData({ ...clienteData, telefone: e.target.value })} />
+                        </div>
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="cliente-endereco">Endereço Completo</label>
+                        <input id="cliente-endereco" value={clienteData.endereco} onChange={e => setClienteData({ ...clienteData, endereco: e.target.value })} placeholder="Rua, Número, Bairro, Cidade..." />
+                    </div>
+                </AppModal>
             )}
 
 
             {/* MODAL FORNECEDOR (Standardized) */}
             {showFornecModal && (
-                <div className="modal-overlay" onClick={resetFornecForm}>
-                    <div className="modal-content card" onClick={e => e.stopPropagation()}>
-                        <div className="modal-header">
-                            <div>
-                                <h2>{editingFornec ? 'Editar' : 'Novo'} Fornecedor</h2>
-                                <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '4px 0 0 0' }}>Gerencie suas despesas recorrentes e fornecedores</p>
-                            </div>
-                            <button className="modal-close" onClick={resetFornecForm}><LuX size={18} /></button>
-                        </div>
-
-                        <form onSubmit={handleFornecSubmit}>
-                            <div className="modal-body">
-                                <div className="form-group">
-                                    <label>Nome da Empresa / Fantasia *</label>
-                                    <input required value={fornecData.nome} onChange={e => setFornecData({ ...fornecData, nome: e.target.value })} placeholder="Ex: Atacadão, Enel, Sabesp" />
-                                </div>
-                                <div className="form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                                    <div className="form-group">
-                                        <label>Serviço / Categoria *</label>
-                                        <input required value={fornecData.servico} onChange={e => setFornecData({ ...fornecData, servico: e.target.value })} placeholder="Ex: Bebidas, Energia, Aluguel" />
-                                    </div>
-                                    <div className="form-group">
-                                        <label>Contato / Telefone</label>
-                                        <input value={fornecData.telefone} onChange={e => setFornecData({ ...fornecData, telefone: e.target.value })} />
-                                    </div>
-                                </div>
-                                <div className="form-group">
-                                    <label>Observações Adicionais</label>
-                                    <textarea rows={3} value={fornecData.observacoes} onChange={e => setFornecData({ ...fornecData, observacoes: e.target.value })} style={{ resize: 'vertical' }} />
-                                </div>
-                            </div>
-
-                            <div className="modal-actions">
-                                <button type="button" className="btn-secondary" onClick={resetFornecForm}>Cancelar</button>
-                                <button
-                                    type="submit"
-                                    className="btn-primary"
-                                    disabled={createFornecedorMutation.isPending || updateFornecedorMutation.isPending}
-                                >
-                                    {(createFornecedorMutation.isPending || updateFornecedorMutation.isPending) ? 'Salvando...' : (editingFornec ? 'Salvar Alterações' : 'Cadastrar Fornecedor')}
-                                </button>
-                            </div>
-                        </form>
+                <AppModal
+                    title={editingFornec ? 'Editar Fornecedor' : 'Novo Fornecedor'}
+                    description="Gerencie suas despesas recorrentes e fornecedores"
+                    onClose={resetFornecForm}
+                    onSubmit={handleFornecSubmit}
+                    busy={createFornecedorMutation.isPending || updateFornecedorMutation.isPending}
+                    confirmLabel={(createFornecedorMutation.isPending || updateFornecedorMutation.isPending) ? 'Salvando...' : (editingFornec ? 'Salvar Alterações' : 'Cadastrar Fornecedor')}
+                >
+                    <div className="form-group">
+                        <label htmlFor="fornecedor-nome">Nome da Empresa / Fantasia *</label>
+                        <input id="fornecedor-nome" required value={fornecData.nome} onChange={e => setFornecData({ ...fornecData, nome: e.target.value })} placeholder="Ex: Atacadão, Enel, Sabesp" />
                     </div>
-                </div>
+                    <div className="modal-row">
+                        <div className="form-group">
+                            <label htmlFor="fornecedor-servico">Serviço / Categoria *</label>
+                            <input id="fornecedor-servico" required value={fornecData.servico} onChange={e => setFornecData({ ...fornecData, servico: e.target.value })} placeholder="Ex: Bebidas, Energia, Aluguel" />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="fornecedor-telefone">Contato / Telefone</label>
+                            <input id="fornecedor-telefone" value={fornecData.telefone} onChange={e => setFornecData({ ...fornecData, telefone: e.target.value })} />
+                        </div>
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="fornecedor-observacoes">Observações Adicionais</label>
+                        <textarea id="fornecedor-observacoes" rows={3} value={fornecData.observacoes} onChange={e => setFornecData({ ...fornecData, observacoes: e.target.value })} style={{ resize: 'vertical' }} />
+                    </div>
+                </AppModal>
             )}
 
         </div>

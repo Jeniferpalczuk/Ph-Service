@@ -1,5 +1,8 @@
 'use client';
 
+import { AppModal } from '@/components/ui/AppModal';
+import { useConfirmDelete } from '@/components/ui/DeleteConfirmation';
+
 import { useMemo, useState } from 'react';
 import { PagamentoFuncionario, PaymentMethod, PaymentStatus } from '@/types';
 import { CreateFolhaPagamentoInput } from '@/lib/validations/folha-pagamento';
@@ -20,7 +23,6 @@ import {
     LuPlus,
     LuPencil,
     LuTrash2,
-    LuX
 } from 'react-icons/lu';
 import '../shared-modern.css';
 import './folha.css';
@@ -41,6 +43,7 @@ function formatCurrency(value: number) {
 }
 
 export default function FolhaPagamentoPage() {
+    const confirmDelete = useConfirmDelete();
     const createPagamentoMutation = useCreatePagamento();
     const updatePagamentoMutation = useUpdatePagamento();
     const deletePagamentoMutation = useDeletePagamento();
@@ -220,7 +223,7 @@ export default function FolhaPagamentoPage() {
     };
 
     const handleDelete = async (id: string) => {
-        if (confirm('Excluir este pagamento? A despesa vinculada também será removida.')) {
+        if (await confirmDelete('Excluir este pagamento? A despesa vinculada também será removida.')) {
             try {
                 await deletePagamentoMutation.mutateAsync(id);
                 toast.success('Pagamento excluído.');
@@ -320,116 +323,105 @@ export default function FolhaPagamentoPage() {
             </div>
 
             {showModal && (
-                <div className="modal-overlay" onClick={resetForm}>
-                    <div className="modal-content card folha-modal" onClick={event => event.stopPropagation()}>
-                        <div className="modal-header">
-                            <div>
-                                <h2>{editingItem ? 'Editar folha' : 'Novo lançamento'}</h2>
-                                <p className="folha-modal-subtitle">Marque como pago para lançar automaticamente em despesas mensais.</p>
-                            </div>
-                            <button className="btn-close" onClick={resetForm}><LuX size={18} /></button>
+                <AppModal
+                    title={editingItem ? 'Editar folha' : 'Novo lançamento'}
+                    description="Marque como pago para lançar automaticamente em despesas mensais."
+                    size="wide"
+                    onClose={resetForm}
+                    onSubmit={handleSubmit}
+                    busy={createPagamentoMutation.isPending || updatePagamentoMutation.isPending}
+                    confirmLabel={formData.pago ? 'Salvar e lançar despesa' : 'Salvar como pendente'}
+                >
+                    <div className="folha-paycheck-card">
+                        <div>
+                            <span>Líquido a pagar</span>
+                            <strong>{formatCurrency(calculoFolha.liquido)}</strong>
                         </div>
-
-                        <form onSubmit={handleSubmit} className="modern-form">
-                            <div className="folha-paycheck-card">
-                                <div>
-                                    <span>Líquido a pagar</span>
-                                    <strong>{formatCurrency(calculoFolha.liquido)}</strong>
-                                </div>
-                                <label className="folha-paid-toggle">
-                                    <input
-                                        type="checkbox"
-                                        checked={formData.pago}
-                                        onChange={event => setFormData({ ...formData, pago: event.target.checked })}
-                                    />
-                                    <span>Pago</span>
-                                </label>
-                            </div>
-
-                            <div className="form-group">
-                                <label>Funcionário *</label>
-                                <select required value={formData.funcionario} onChange={event => handleFuncionarioChange(event.target.value)}>
-                                    <option value="">Selecione...</option>
-                                    {employees.filter(employee => employee.ativo).map(employee => (
-                                        <option key={employee.id} value={employee.nome}>{employee.nome}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div className="grid-2">
-                                <div className="form-group">
-                                    <label>Cargo</label>
-                                    <input value={formData.cargo} onChange={event => setFormData({ ...formData, cargo: event.target.value })} />
-                                </div>
-                                <div className="form-group">
-                                    <label>Período</label>
-                                    <input type="month" value={formData.periodoReferencia} onChange={event => setFormData({ ...formData, periodoReferencia: event.target.value })} />
-                                </div>
-                                <div className="form-group">
-                                    <label>Salário base *</label>
-                                    <MoneyInput required value={formData.salarioBase} onChange={value => setFormData({ ...formData, salarioBase: value.toString() })} />
-                                </div>
-                                <div className="form-group">
-                                    <label>Data de pagamento</label>
-                                    <input type="date" required value={formData.dataPagamento} onChange={event => setFormData({ ...formData, dataPagamento: event.target.value })} />
-                                </div>
-                                <div className="form-group">
-                                    <label>Forma de pagamento</label>
-                                    <select value={formData.formaPagamento} onChange={event => setFormData({ ...formData, formaPagamento: event.target.value as PaymentMethod })}>
-                                        {paymentMethods.map(method => <option key={method} value={method}>{method.replace('_', ' ')}</option>)}
-                                    </select>
-                                </div>
-                                <div className="form-group">
-                                    <label>Faltas (dias)</label>
-                                    <input type="number" min="0" step="0.5" value={formData.faltas} onChange={event => setFormData({ ...formData, faltas: event.target.value })} />
-                                </div>
-                                <div className="form-group">
-                                    <label>Horas extras / adicional</label>
-                                    <MoneyInput value={formData.horasExtras} onChange={value => setFormData({ ...formData, horasExtras: value.toString() })} />
-                                </div>
-                                <div className="form-group">
-                                    <label>Vales</label>
-                                    <MoneyInput value={formData.vales} onChange={value => setFormData({ ...formData, vales: value.toString() })} />
-                                    {(valesPendentes || 0) > 0 && (
-                                        <button
-                                            type="button"
-                                            className="folha-inline-action"
-                                            onClick={() => setFormData({ ...formData, vales: String(valesPendentes || 0) })}
-                                        >
-                                            Usar vales em aberto: {formatCurrency(valesPendentes || 0)}
-                                        </button>
-                                    )}
-                                </div>
-                                <div className="form-group">
-                                    <label>Marmitas</label>
-                                    <MoneyInput value={formData.marmitas} onChange={value => setFormData({ ...formData, marmitas: value.toString() })} />
-                                </div>
-                                <div className="form-group">
-                                    <label>Outros descontos</label>
-                                    <MoneyInput value={formData.outrosDescontos} onChange={value => setFormData({ ...formData, outrosDescontos: value.toString() })} />
-                                </div>
-                            </div>
-
-                            <div className="form-group">
-                                <label>Observações</label>
-                                <textarea value={formData.observacoes} onChange={event => setFormData({ ...formData, observacoes: event.target.value })} rows={3} />
-                            </div>
-
-                            <div className="folha-calculation-strip">
-                                <span>Base: {formatCurrency(calculoFolha.salarioBase)}</span>
-                                <span>Descontos: {formatCurrency(calculoFolha.totalDescontos)}</span>
-                                <strong>Líquido: {formatCurrency(calculoFolha.liquido)}</strong>
-                            </div>
-
-                            <div className="modal-actions" style={{ marginTop: '2rem' }}>
-                                <button type="button" className="btn-secondary" onClick={resetForm}>Cancelar</button>
-                                <button type="submit" className="btn-primary" disabled={createPagamentoMutation.isPending || updatePagamentoMutation.isPending}>
-                                    {formData.pago ? 'Salvar e lançar despesa' : 'Salvar como pendente'}
-                                </button>
-                            </div>
-                        </form>
+                        <label className="folha-paid-toggle">
+                            <input
+                                type="checkbox"
+                                checked={formData.pago}
+                                onChange={event => setFormData({ ...formData, pago: event.target.checked })}
+                            />
+                            <span>Pago</span>
+                        </label>
                     </div>
-                </div>
+
+                    <div className="form-group">
+                        <label htmlFor="folha-funcionario">Funcionário *</label>
+                        <select id="folha-funcionario" required value={formData.funcionario} onChange={event => handleFuncionarioChange(event.target.value)}>
+                            <option value="">Selecione...</option>
+                            {employees.filter(employee => employee.ativo).map(employee => (
+                                <option key={employee.id} value={employee.nome}>{employee.nome}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="modal-row">
+                        <div className="form-group">
+                            <label htmlFor="folha-cargo">Cargo</label>
+                            <input id="folha-cargo" value={formData.cargo} onChange={event => setFormData({ ...formData, cargo: event.target.value })} />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="folha-periodoReferencia">Período</label>
+                            <input id="folha-periodoReferencia" type="month" value={formData.periodoReferencia} onChange={event => setFormData({ ...formData, periodoReferencia: event.target.value })} />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="folha-salarioBase">Salário base *</label>
+                            <MoneyInput id="folha-salarioBase" required value={formData.salarioBase} onChange={value => setFormData({ ...formData, salarioBase: value.toString() })} />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="folha-dataPagamento">Data de pagamento</label>
+                            <input id="folha-dataPagamento" type="date" required value={formData.dataPagamento} onChange={event => setFormData({ ...formData, dataPagamento: event.target.value })} />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="folha-formaPagamento">Forma de pagamento</label>
+                            <select id="folha-formaPagamento" value={formData.formaPagamento} onChange={event => setFormData({ ...formData, formaPagamento: event.target.value as PaymentMethod })}>
+                                {paymentMethods.map(method => <option key={method} value={method}>{method.replace('_', ' ')}</option>)}
+                            </select>
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="folha-faltas">Faltas (dias)</label>
+                            <input id="folha-faltas" type="number" min="0" step="0.5" value={formData.faltas} onChange={event => setFormData({ ...formData, faltas: event.target.value })} />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="folha-horasExtras">Horas extras / adicional</label>
+                            <MoneyInput id="folha-horasExtras" value={formData.horasExtras} onChange={value => setFormData({ ...formData, horasExtras: value.toString() })} />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="folha-vales">Vales</label>
+                            <MoneyInput id="folha-vales" value={formData.vales} onChange={value => setFormData({ ...formData, vales: value.toString() })} />
+                            {(valesPendentes || 0) > 0 && (
+                                <button
+                                    type="button"
+                                    className="folha-inline-action"
+                                    onClick={() => setFormData({ ...formData, vales: String(valesPendentes || 0) })}
+                                >
+                                    Usar vales em aberto: {formatCurrency(valesPendentes || 0)}
+                                </button>
+                            )}
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="folha-marmitas">Marmitas</label>
+                            <MoneyInput id="folha-marmitas" value={formData.marmitas} onChange={value => setFormData({ ...formData, marmitas: value.toString() })} />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="folha-outrosDescontos">Outros descontos</label>
+                            <MoneyInput id="folha-outrosDescontos" value={formData.outrosDescontos} onChange={value => setFormData({ ...formData, outrosDescontos: value.toString() })} />
+                        </div>
+                    </div>
+
+                    <div className="form-group">
+                        <label htmlFor="folha-observacoes">Observações</label>
+                        <textarea id="folha-observacoes" value={formData.observacoes} onChange={event => setFormData({ ...formData, observacoes: event.target.value })} rows={3} />
+                    </div>
+
+                    <div className="folha-calculation-strip">
+                        <span>Base: {formatCurrency(calculoFolha.salarioBase)}</span>
+                        <span>Descontos: {formatCurrency(calculoFolha.totalDescontos)}</span>
+                        <strong>Líquido: {formatCurrency(calculoFolha.liquido)}</strong>
+                    </div>
+                </AppModal>
             )}
         </div>
     );

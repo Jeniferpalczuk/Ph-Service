@@ -1,5 +1,8 @@
 'use client';
 
+import { AppModal } from '@/components/ui/AppModal';
+import { useConfirmDelete } from '@/components/ui/DeleteConfirmation';
+
 import { useState, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { isAdminUser } from '@/lib/admin';
@@ -18,13 +21,10 @@ import {
     LuUtensils,
     LuPencil,
     LuTrash2,
-    LuX,
     LuShoppingBag,
-    LuCalendar,
-    LuTrendingUp,
-    LuCircleCheck
 } from 'react-icons/lu';
 import '../shared-modern.css';
+import './vendas.css';
 
 type MarmitaSize = 'P' | 'M' | 'G' | 'PF';
 type MarmitaCalcField = 'qtd' | 'unit' | 'total';
@@ -42,6 +42,7 @@ const marmitaTypes: { key: MarmitaSize; label: string }[] = [
 ];
 
 export default function MarmitasPage() {
+    const confirmDelete = useConfirmDelete();
     const { user } = useAuth();
     const isAdmin = isAdminUser(user);
 
@@ -181,7 +182,7 @@ export default function MarmitasPage() {
 
     const handleDelete = async (id: string, e?: React.MouseEvent) => {
         e?.stopPropagation();
-        if (window.confirm('Excluir este lançamento permanentemente?')) {
+        if (await confirmDelete('Excluir este lançamento permanentemente?')) {
             try {
                 await deleteMutation.mutateAsync(id);
                 toast.success('Lançamento excluído!');
@@ -213,7 +214,7 @@ export default function MarmitasPage() {
 
     const handleDeleteGroup = async (dateString: string, e?: React.MouseEvent) => {
         e?.stopPropagation();
-        if (window.confirm(`Tem certeza que deseja excluir TODOS os lançamentos do dia ${dateString}? Esta ação não pode ser desfeita.`)) {
+        if (await confirmDelete(`Tem certeza que deseja excluir TODOS os lançamentos do dia ${dateString}? Esta ação não pode ser desfeita.`)) {
             const itemsToDelete = dailySummary[dateString]?.items || [];
             try {
                 await Promise.all(itemsToDelete.map(item => deleteMutation.mutateAsync(item.id)));
@@ -359,81 +360,49 @@ export default function MarmitasPage() {
             </div>
 
             {selectedDateDetails && dailySummary[selectedDateDetails] && (
-                <div className="modal-overlay animate-fade-in" onClick={() => setSelectedDateDetails(null)} style={{
-                    position: 'fixed',
-                    top: 0, left: 0, right: 0, bottom: 0,
-                    background: 'rgba(15, 23, 42, 0.4)',
-                    backdropFilter: 'blur(8px)',
-                    zIndex: 1000,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    padding: '2rem'
-                }}>
-                    <div className="modal-content animate-scale-in" onClick={e => e.stopPropagation()} style={{
-                        background: '#ffffff',
-                        borderRadius: '24px',
-                        width: '100%',
-                        maxWidth: '750px',
-                        maxHeight: '90vh',
-                        overflowY: 'auto',
-                        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-                        border: '1px solid rgba(255, 255, 255, 0.2)',
-                        padding: 0
-                    }}>
-                        <div className="modal-header" style={{
-                            padding: '1.5rem 2rem', borderBottom: '1px solid #f1f5f9',
-                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                            background: 'linear-gradient(to right, #f8fafc, #ffffff)',
-                            borderTopLeftRadius: '24px', borderTopRightRadius: '24px',
-                            position: 'sticky', top: 0, zIndex: 10, backdropFilter: 'blur(10px)'
-                        }}>
-                            <div>
-                                <h3 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#0f172a' }}>Vendas: {selectedDateDetails}</h3>
-                                <p style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '4px' }}>
-                                    Detalhamento por tamanho • Total do Dia: <b style={{ color: '#10b981' }}>{dailySummary[selectedDateDetails].totalFin.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b>
-                                </p>
-                            </div>
-                            <button className="btn-modern-icon" onClick={() => setSelectedDateDetails(null)} style={{ width: '40px', height: '40px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><LuX size={18} /></button>
-                        </div>
-                        <div className="modern-table-container" style={{ margin: '1rem', border: '1px solid #f1f5f9' }}>
-                            <table className="modern-table">
-                                <thead>
-                                    <tr>
-                                        <th>Cliente</th>
-                                        <th>Tamanho</th>
-                                        <th style={{ textAlign: 'center' }}>Qtd</th>
-                                        <th style={{ textAlign: 'center' }}>Unit.</th>
-                                        <th style={{ textAlign: 'center' }}>Total</th>
-                                        <th style={{ textAlign: 'right' }}>Ações</th>
+                <AppModal
+                    title={`Vendas de ${selectedDateDetails}`}
+                    description={`Detalhamento por tamanho • Total do dia ${dailySummary[selectedDateDetails].totalFin.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`}
+                    size="wide"
+                    onClose={() => setSelectedDateDetails(null)}
+                    actions={<button type="button" onClick={() => setSelectedDateDetails(null)}>Fechar</button>}
+                >
+                    <div className="vendas-tabela">
+                        <table className="modern-table">
+                            <thead>
+                                <tr>
+                                    <th>Cliente</th>
+                                    <th>Tamanho</th>
+                                    <th style={{ textAlign: 'center' }}>Qtd</th>
+                                    <th style={{ textAlign: 'center' }}>Unit.</th>
+                                    <th style={{ textAlign: 'center' }}>Total</th>
+                                    <th style={{ textAlign: 'right' }}>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {dailySummary[selectedDateDetails].items.map(item => (
+                                    <tr key={item.id}>
+                                        <td data-label="Cliente">{item.cliente || '-'}</td>
+                                        <td data-label="Tamanho" className="col-highlight">{item.tamanho}</td>
+                                        <td data-label="Quantidade" style={{ textAlign: 'center' }}>{item.quantidade || 1}</td>
+                                        <td data-label="Valor unitário" style={{ textAlign: 'center' }}>
+                                            {item.valorUnitario ? item.valorUnitario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '-'}
+                                        </td>
+                                        <td data-label="Total" style={{ textAlign: 'center' }} className="col-money">
+                                            {item.valorTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                        </td>
+                                        <td data-label="Ações" style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                                            <button className="btn-modern-icon" aria-label="Editar venda" onClick={() => openEditModal(item)}><LuPencil size={16} /></button>
+                                            {isAdmin && (
+                                                <button className="btn-modern-icon" aria-label="Excluir venda" onClick={(e) => handleDelete(item.id, e)} style={{ color: '#ef4444' }}><LuTrash2 size={16} /></button>
+                                            )}
+                                        </td>
                                     </tr>
-                                </thead>
-                                <tbody>
-                                    {dailySummary[selectedDateDetails].items.map(item => (
-                                        <tr key={item.id}>
-                                            <td>{item.cliente || '-'}</td>
-                                        <td className="col-highlight">{item.tamanho}</td>
-                                            <td style={{ textAlign: 'center' }}>{item.quantidade || 1}</td>
-                                            <td style={{ textAlign: 'center', color: '#64748b' }}>
-                                                {item.valorUnitario ? item.valorUnitario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '-'}
-                                            </td>
-                                            <td style={{ textAlign: 'center' }} className="col-money">
-                                                {item.valorTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                                            </td>
-                                            <td style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                                                <button className="btn-modern-icon" onClick={() => openEditModal(item)}><LuPencil size={16} /></button>
-                                                {isAdmin && (
-                                                    <button className="btn-modern-icon" onClick={(e) => handleDelete(item.id, e)} style={{ color: '#ef4444' }}><LuTrash2 size={16} /></button>
-                                                )}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                        <div style={{ padding: '1.5rem 2rem', background: '#f8fafc', borderTop: '1px solid #f1f5f9', textAlign: 'right' }}>
-                            <button className="btn btn-secondary" onClick={() => setSelectedDateDetails(null)} style={{ padding: '0.75rem 1.5rem', borderRadius: '12px', fontWeight: 700 }}>Fechar</button>
-                        </div>
+                                ))}
+                            </tbody>
+                        </table>
                     </div>
-                </div>
+                </AppModal>
             )}
 
             {showModal && (() => {
@@ -446,252 +415,110 @@ export default function MarmitasPage() {
                 }, 0);
 
                 return (
-                    <div className="modal-overlay animate-fade-in" onClick={resetForm}>
-                        <div className="marmita-modal-content" onClick={e => e.stopPropagation()}>
-
-                            {/* Header Premium */}
-                            <div className="marmita-modal-header">
-                                <div className="marmita-modal-header-icon">
-                                    <LuShoppingBag size={24} />
-                                </div>
-                                <div className="marmita-modal-header-text">
-                                    <h2>Lançar Vendas do Dia</h2>
-                                    <p>Informe as quantidades e valores por tamanho de marmita</p>
-                                </div>
-                                <button className="marmita-modal-close" onClick={resetForm}>
-                                    <LuX size={18} />
-                                </button>
-                            </div>
-
-                            <form onSubmit={handleSubmit}>
-                                <div className="marmita-modal-body">
-
-                                    {/* Data */}
-                                    {/* Cliente selector */}
-                                    <div className="marmita-date-section">
-                                        <div className="marmita-date-icon"><LuUtensils size={18} /></div>
-                                        <div className="marmita-date-field">
-                                            <label>Cliente</label>
-                                            <select
-                                                required
-                                                value={formData.cliente}
-                                                onChange={e => setFormData({ ...formData, cliente: e.target.value })}
-                                                className="marmita-date-input"
-                                            >
-                                                <option value="">Selecione...</option>
-                                                {clientes.map(c => <option key={c.id} value={c.nome}>{c.nome}</option>)}
-                                            </select>
-                                        </div>
-                                    </div>
-                                    {/* Data */}
-                                    <div className="marmita-date-section">
-                                        <div className="marmita-date-icon"><LuCalendar size={18} /></div>
-                                        <div className="marmita-date-field">
-                                            <label>Data da Venda</label>
-                                            <input
-                                                type="date"
-                                                required
-                                                value={formData.dataEntrega}
-                                                onChange={e => setFormData({ ...formData, dataEntrega: e.target.value })}
-                                                className="marmita-date-input"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    {/* Cards de Tamanho */}
-                                    <div className="marmita-types-grid">
-                                        {marmitaTypes.map(t => {
-                                            const qtdVal = formData[`qtd${t.key}`];
-                                            const unitVal = formData[`unit${t.key}`];
-                                            const totalVal = formData[`total${t.key}`];
-                                            const hasValue = (parseInt(qtdVal) || 0) > 0;
-
-                                            return (
-                                                <div
-                                                    key={t.key}
-                                                    className={`marmita-type-card${hasValue ? ' marmita-type-card--active' : ''}`}
-                                                >
-                                                    {/* Card Header */}
-                                                    <div className="marmita-card-header">
-                                                        <div className="marmita-card-title">
-                                                            <span className="marmita-card-key">{t.key}</span>
-                                                            <span className="marmita-card-label">{t.label}</span>
-                                                        </div>
-                                                        {hasValue && (
-                                                            <div className="marmita-card-check">
-                                                                <LuCircleCheck size={16} />
-                                                            </div>
-                                                        )}
-                                                    </div>
-
-                                                    {/* Qty Input */}
-                                                    <div className="marmita-card-field">
-                                                        <label>Quantidade</label>
-                                                        <input
-                                                            type="number"
-                                                            min="0"
-                                                            placeholder="0"
-                                                            value={qtdVal}
-                                                            onChange={e => handleCalcChange('qtd', e.target.value, t.key)}
-                                                            className="marmita-card-input marmita-card-input--qty"
-                                                        />
-                                                    </div>
-
-                                                    {/* Unit Price Input */}
-                                                    <div className="marmita-card-field">
-                                                        <label>Valor Unitário</label>
-                                                        <div className="marmita-card-input-prefix">
-                                                            <span className="marmita-prefix-label">R$</span>
-                                                            <input
-                                                                type="number"
-                                                                step="0.01"
-                                                                placeholder="0,00"
-                                                                value={unitVal}
-                                                                onChange={e => handleCalcChange('unit', e.target.value, t.key)}
-                                                                className="marmita-card-input"
-                                                            />
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Total (read-only) */}
-                                                    <div className="marmita-card-total">
-                                                        <span className="marmita-card-total-label">Total</span>
-                                                        <span className="marmita-card-total-value">
-                                                            {totalVal
-                                                                ? parseFloat(totalVal).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-                                                                : 'R$ 0,00'
-                                                            }
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-
-                                    {/* Grand Total */}
-                                    <div className="marmita-grand-total">
-                                        <div className="marmita-grand-total-left">
-                                            <LuTrendingUp size={20} />
-                                            <div>
-                                                <div className="marmita-grand-label">Total Geral do Lançamento</div>
-                                                <div className="marmita-grand-sub">{totalQtdModal} marmita{totalQtdModal !== 1 ? 's' : ''} no total</div>
-                                            </div>
-                                        </div>
-                                        <div className="marmita-grand-value">
-                                            {grandTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Footer Actions */}
-                                <div className="marmita-modal-footer">
-                                    <button type="button" className="marmita-btn-cancel" onClick={resetForm}>
-                                        Cancelar
-                                    </button>
-                                    <button type="submit" className="marmita-btn-submit" disabled={createLoteMutation.isPending}>
-                                        {createLoteMutation.isPending ? (
-                                            <><span className="marmita-btn-spinner" /> Salvando...</>
-                                        ) : (
-                                            <><LuCircleCheck size={18} /> Salvar Lançamento</>
-                                        )}
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                );
-            })()}
-
-            {showEditModal && editingItem && (
-                <div className="modal-overlay animate-fade-in" onClick={() => setShowEditModal(false)} style={{
-                    position: 'fixed',
-                    top: 0, left: 0, right: 0, bottom: 0,
-                    background: 'rgba(15, 23, 42, 0.4)',
-                    backdropFilter: 'blur(8px)',
-                    zIndex: 1000,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    padding: '2rem'
-                }}>
-                    <div className="modal-content animate-scale-in" onClick={e => e.stopPropagation()} style={{
-                        background: '#ffffff',
-                        borderRadius: '24px',
-                        width: '100%',
-                        maxWidth: '450px',
-                        maxHeight: '90vh',
-                        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-                        border: '1px solid rgba(255, 255, 255, 0.2)',
-                        padding: 0
-                    }}>
-                        <div className="modal-header" style={{
-                            padding: '1.5rem 2rem', borderBottom: '1px solid #f1f5f9',
-                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                            background: 'linear-gradient(to right, #f8fafc, #ffffff)',
-                            borderTopLeftRadius: '24px', borderTopRightRadius: '24px'
-                        }}>
-                            <div>
-                                <h3 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800 }}>Editar: {editingItem.tamanho}</h3>
-                                <p style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '4px' }}>Ajuste os valores do lançamento</p>
-                            </div>
-                            <button className="btn-modern-icon" onClick={() => setShowEditModal(false)} style={{ width: '40px', height: '40px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><LuX size={18} /></button>
-                        </div>
-                        <form onSubmit={handleUpdate} style={{ padding: '2rem' }}>
-                            <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-                                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: '#475569', marginBottom: '0.5rem' }}>Cliente</label>
-                                <select
-                                    required
-                                    value={editData.cliente}
-                                    onChange={e => setEditData({ ...editData, cliente: e.target.value })}
-                                    style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', fontSize: '1rem' }}
-                                >
+                    <AppModal
+                        title="Lançar Vendas do Dia"
+                        description="Informe as quantidades e valores por tamanho de marmita"
+                        onClose={resetForm}
+                        onSubmit={handleSubmit}
+                        busy={createLoteMutation.isPending}
+                        confirmLabel={createLoteMutation.isPending ? 'Salvando...' : 'Salvar Lançamento'}
+                    >
+                        <div className="modal-row">
+                            <div className="form-group">
+                                <label htmlFor="vendas-cliente">Cliente *</label>
+                                <select id="vendas-cliente" required value={formData.cliente}
+                                    onChange={e => setFormData({ ...formData, cliente: e.target.value })}>
                                     <option value="">Selecione...</option>
                                     {clientes.map(c => <option key={c.id} value={c.nome}>{c.nome}</option>)}
                                 </select>
                             </div>
-                            <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-                                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: '#475569', marginBottom: '0.5rem' }}>Data da Entrega</label>
-                                <input
-                                    type="date"
-                                    required
-                                    value={editData.dataEntrega}
-                                    onChange={e => setEditData({ ...editData, dataEntrega: e.target.value })}
-                                    style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', fontSize: '1rem' }}
-                                />
+                            <div className="form-group">
+                                <label htmlFor="vendas-data">Data da venda *</label>
+                                <input id="vendas-data" type="date" required value={formData.dataEntrega}
+                                    onChange={e => setFormData({ ...formData, dataEntrega: e.target.value })} />
                             </div>
-                            <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-                                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: '#475569', marginBottom: '0.5rem' }}>Quantidade</label>
-                                <input type="number" required value={editData.qtd} onChange={e => {
-                                    const q = e.target.value;
-                                    const total = calcTotal(q, editData.valorUnitario);
-                                    setEditData({ ...editData, qtd: q, valorTotal: total });
-                                }}
-                                    style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', fontSize: '1rem', fontWeight: 700 }}
-                                />
+                        </div>
+                        <div className="modal-section">
+                            <h3>Vendas por tamanho <span>(R$)</span></h3>
+                        </div>
+                        {marmitaTypes.map(({ key, label }) => (
+                            <div key={key} className="venda-tamanho">
+                                <strong>{label} ({key})</strong>
+                                <div className="form-group">
+                                    <label htmlFor={`qtd-${key}`}>Quantidade</label>
+                                    <input id={`qtd-${key}`} type="number" min="0" placeholder="0"
+                                        value={formData[`qtd${key}`]} onChange={e => handleCalcChange('qtd', e.target.value, key)} />
+                                </div>
+                                <div className="form-group">
+                                    <label htmlFor={`unit-${key}`}>Valor unitário</label>
+                                    <input id={`unit-${key}`} type="number" step="0.01" placeholder="0,00"
+                                        value={formData[`unit${key}`]} onChange={e => handleCalcChange('unit', e.target.value, key)} />
+                                </div>
+                                <output aria-label={`Total ${label}`}>
+                                    {Number(formData[`total${key}`] || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                </output>
                             </div>
-                            <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-                                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: '#475569', marginBottom: '0.5rem' }}>Valor Unitário (R$)</label>
-                                <input type="number" step="0.01" required value={editData.valorUnitario} onChange={e => {
-                                    const u = e.target.value;
-                                    const total = calcTotal(editData.qtd, u);
-                                    setEditData({ ...editData, valorUnitario: u, valorTotal: total });
-                                }}
-                                    style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', fontSize: '1rem' }}
-                                />
-                            </div>
-                            <div className="form-group" style={{ marginBottom: '2rem' }}>
-                                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: '#475569', marginBottom: '0.5rem' }}>Valor Total</label>
-                                <input type="number" step="0.01" value={editData.valorTotal} readOnly style={{ background: '#ffffff', fontWeight: 900, color: '#10b981', border: '2px solid #10b981', width: '100%', padding: '0.75rem 1rem', borderRadius: '12px', fontSize: '1rem' }} />
-                            </div>
-                            <div className="modal-actions" style={{
-                                display: 'flex', gap: '1rem', padding: '1.5rem 2rem', background: '#f8fafc', borderTop: '1px solid #f1f5f9', margin: '0 -2rem -2rem -2rem'
-                            }}>
-                                <button type="button" className="btn btn-secondary" onClick={() => setShowEditModal(false)} style={{ flex: 1, padding: '1rem', borderRadius: '14px', fontWeight: 700, border: '1px solid #e2e8f0', background: '#ffffff' }}>Cancelar</button>
-                                <button type="submit" className="btn btn-primary" disabled={updateMutation.isPending} style={{ flex: 2, padding: '1rem', borderRadius: '14px', fontWeight: 700, border: 'none', background: 'linear-gradient(135deg, #0ea5e9, #0284c7)', color: '#ffffff' }}>
-                                    {updateMutation.isPending ? 'Salvando...' : 'Salvar Alterações'}
-                                </button>
-                            </div>
-                        </form>
+                        ))}
+                        <div className="modal-section venda-total">
+                            <span>Total de {totalQtdModal} marmita{totalQtdModal !== 1 ? 's' : ''}</span>
+                            <strong>{grandTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong>
+                        </div>
+                    </AppModal>
+                );
+            })()}
+
+            {showEditModal && editingItem && (
+                <AppModal
+                    title={`Editar venda — ${editingItem.tamanho}`}
+                    description="Ajuste os valores do lançamento"
+                    onClose={() => setShowEditModal(false)}
+                    onSubmit={handleUpdate}
+                    busy={updateMutation.isPending}
+                    confirmLabel={updateMutation.isPending ? 'Salvando...' : 'Salvar Alterações'}
+                >
+                    <div className="form-group">
+                        <label htmlFor="venda-cliente">Cliente</label>
+                        <select id="venda-cliente"
+                            required
+                            value={editData.cliente}
+                            onChange={e => setEditData({ ...editData, cliente: e.target.value })}
+                        >
+                            <option value="">Selecione...</option>
+                            {clientes.map(c => <option key={c.id} value={c.nome}>{c.nome}</option>)}
+                        </select>
                     </div>
-                </div>
+                    <div className="form-group">
+                        <label htmlFor="venda-dataEntrega">Data da Entrega</label>
+                        <input id="venda-dataEntrega"
+                            type="date"
+                            required
+                            value={editData.dataEntrega}
+                            onChange={e => setEditData({ ...editData, dataEntrega: e.target.value })}
+                        />
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="venda-qtd">Quantidade</label>
+                        <input id="venda-qtd" type="number" required value={editData.qtd} onChange={e => {
+                            const q = e.target.value;
+                            const total = calcTotal(q, editData.valorUnitario);
+                            setEditData({ ...editData, qtd: q, valorTotal: total });
+                        }}
+                        />
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="venda-valorUnitario">Valor Unitário (R$)</label>
+                        <input id="venda-valorUnitario" type="number" step="0.01" required value={editData.valorUnitario} onChange={e => {
+                            const u = e.target.value;
+                            const total = calcTotal(editData.qtd, u);
+                            setEditData({ ...editData, valorUnitario: u, valorTotal: total });
+                        }}
+                        />
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="venda-valorTotal">Valor Total</label>
+                        <input id="venda-valorTotal" type="number" step="0.01" value={editData.valorTotal} readOnly />
+                    </div>
+                </AppModal>
             )}
             {/* page-specific styling for more professional look */}
             <style jsx>{`
@@ -711,13 +538,7 @@ export default function MarmitasPage() {
                     transform: none;
                     box-shadow: var(--shadow-soft);
                 }
-                /* remove accent gradients on cards and use neutral accent */
-                .marmita-type-card {
-                    background: var(--surface);
-                    --card-accent: var(--neutral-300) !important;
-                    --card-accent-light: var(--neutral-100) !important;
-                    --card-accent-border: var(--border) !important;
-                }
+
             `}</style>
         </div>
     );

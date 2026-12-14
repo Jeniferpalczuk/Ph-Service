@@ -1,5 +1,8 @@
 'use client';
 
+import { AppModal } from '@/components/ui/AppModal';
+import { useConfirmDelete } from '@/components/ui/DeleteConfirmation';
+
 import { useState, useMemo } from 'react';
 import { MoneyInput } from '@/components/MoneyInput';
 import { PaymentStatus, Boleto } from '@/types';
@@ -31,6 +34,7 @@ import {
     LuFileText
 } from 'react-icons/lu';
 import '../shared-modern.css';
+import './importacao.css';
 
 /**
  * BoletosPage - Fase 4 (Performance & UX)
@@ -38,6 +42,7 @@ import '../shared-modern.css';
  * Migrada para React Query com Skeletons e Toast.
  */
 export default function BoletosPage() {
+    const confirmDelete = useConfirmDelete();
     // Filter States
     const [selectedMonth, setSelectedMonth] = useState(() => {
         const now = new Date();
@@ -324,7 +329,7 @@ export default function BoletosPage() {
     };
 
     const handleDelete = async (id: string) => {
-        if (confirm('Tem certeza que deseja excluir este boleto?')) {
+        if (await confirmDelete('Tem certeza que deseja excluir este boleto?')) {
             try {
                 await deleteBoletoMutation.mutateAsync(id);
                 toast.success('Boleto excluído');
@@ -335,7 +340,7 @@ export default function BoletosPage() {
     };
 
     const handleMarkAsPaid = async (boleto: Boleto) => {
-        if (confirm(`Confirmar pagamento do boleto de ${boleto.cliente}?`)) {
+        if (await confirmDelete(`Confirmar pagamento do boleto de ${boleto.cliente}?`)) {
             try {
                 await marcarPagoMutation.mutateAsync({ id: boleto.id });
                 toast.success('Boleto marcado como pago!');
@@ -499,228 +504,198 @@ export default function BoletosPage() {
 
             {/* Modal de Cadastro (Standardized) */}
             {showModal && (
-                <div className="modal-overlay" onClick={resetForm}>
-                    <div className="modal-content card" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '95%' }}>
-                        <div className="modal-header">
-                            <div>
-                                <h2>{editingBoleto ? 'Editar Boleto' : 'Novo Boleto'}</h2>
-                                <p style={{ fontSize: '0.8rem', color: '#64748b' }}>Configure os dados do título financeiro</p>
-                            </div>
-                            <button className="modal-close" onClick={resetForm}><LuX size={20} /></button>
+                <AppModal
+                    title={editingBoleto ? 'Editar Boleto' : 'Novo Boleto'}
+                    description="Configure os dados do título financeiro"
+                    onClose={resetForm}
+                    onSubmit={handleSubmit}
+                    busy={createBoletoMutation.isPending || updateBoletoMutation.isPending}
+                    confirmLabel={editingBoleto ? 'Salvar Alterações' : 'Criar Boleto(s)'}
+                >
+                    <div className="modal-row">
+                        <div className="form-group">
+                            <label htmlFor="boleto-cliente">Cliente (Fornecedor)</label>
+                            <select id="boleto-cliente"
+                                required
+                                value={formData.cliente}
+                                onChange={e => setFormData({ ...formData, cliente: e.target.value })}
+                            >
+                                <option value="">Selecione...</option>
+                                {fornecedores.map(f => <option key={f.id} value={f.nome}>{f.nome}</option>)}
+                            </select>
                         </div>
-
-                        <form onSubmit={handleSubmit}>
-                            <div className="modal-body">
-                                <div className="grid-2">
-                                    <div className="form-group">
-                                        <label>Cliente (Fornecedor)</label>
-                                        <select
-                                            required
-                                            value={formData.cliente}
-                                            onChange={e => setFormData({ ...formData, cliente: e.target.value })}
-                                        >
-                                            <option value="">Selecione...</option>
-                                            {fornecedores.map(f => <option key={f.id} value={f.nome}>{f.nome}</option>)}
-                                        </select>
-                                    </div>
-                                    <div className="form-group">
-                                        <label>Banco</label>
-                                        <input required value={formData.banco} onChange={e => setFormData({ ...formData, banco: e.target.value })} placeholder="Ex: Itaú" />
-                                    </div>
-                                    <div className="form-group">
-                                        <label>Valor</label>
-                                        <MoneyInput required value={formData.valor} onChange={val => setFormData({ ...formData, valor: val.toString() })} />
-                                    </div>
-                                    <div className="form-group">
-                                        <label>Vencimento</label>
-                                        <input type="date" required value={formData.dataVencimento} onChange={e => {
-                                            const dataVencimento = e.target.value;
-                                            setFormData({ ...formData, dataVencimento });
-                                            if (isParcelado) setParcelasDates(buildParcelasDates(dataVencimento, numeroParcelas));
-                                        }} />
-                                    </div>
-                                </div>
-
-                                {!editingBoleto && (
-                                    <div className="parcelamento-section" style={{ marginTop: '1rem', padding: '1rem', background: '#f8fafc', borderRadius: '12px' }}>
-                                        <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 700 }}>
-                                            <input type="checkbox" checked={isParcelado} onChange={e => {
-                                                const checked = e.target.checked;
-                                                setIsParcelado(checked);
-                                                setParcelasDates(checked ? buildParcelasDates(formData.dataVencimento, numeroParcelas) : []);
-                                            }} />
-                                            Parcelar Título?
-                                        </label>
-                                        {isParcelado && (
-                                            <div style={{ marginTop: '10px' }}>
-                                                <div className="grid-2">
-                                                    <div className="form-group">
-                                                        <label>Número de Parcelas</label>
-                                                        <select value={numeroParcelas} onChange={e => {
-                                                            const total = parseInt(e.target.value);
-                                                            setNumeroParcelas(total);
-                                                            setParcelasDates(buildParcelasDates(formData.dataVencimento, total));
-                                                        }}>
-                                                            {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => <option key={n} value={n}>{n}x</option>)}
-                                                        </select>
-                                                    </div>
-                                                    <div className="form-group">
-                                                        <label>Valor da Parcela</label>
-                                                        <div className="static-val">
-                                                            {(parseFloat(formData.valor || '0') / numeroParcelas).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div style={{ marginTop: '1rem' }}>
-                                                    <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#64748b' }}>Datas de Vencimento das Parcelas:</label>
-                                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginTop: '0.5rem' }}>
-                                                        {parcelasDates.map((date, index) => (
-                                                            <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                                                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>Parcela {index + 1}</span>
-                                                                <input
-                                                                    type="date"
-                                                                    value={date}
-                                                                    onChange={(e) => handleParcelaDateChange(index, e.target.value)}
-                                                                    style={{ padding: '6px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
-                                                                />
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-
-                                <div className="form-group" style={{ marginTop: '1rem' }}>
-                                    <label>Observações</label>
-                                    <textarea value={formData.observacoes} onChange={e => setFormData({ ...formData, observacoes: e.target.value })} rows={2} />
-                                </div>
-                            </div>
-
-                            <div className="modal-actions">
-                                <button type="button" className="btn-secondary" onClick={resetForm}>Cancelar</button>
-                                <button type="submit" className="btn-primary" disabled={createBoletoMutation.isPending || updateBoletoMutation.isPending}>
-                                    {editingBoleto ? 'Salvar Alterações' : 'Criar Boleto(s)'}
-                                </button>
-                            </div>
-                        </form>
+                        <div className="form-group">
+                            <label htmlFor="boleto-banco">Banco</label>
+                            <input id="boleto-banco" required value={formData.banco} onChange={e => setFormData({ ...formData, banco: e.target.value })} placeholder="Ex: Itaú" />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="boleto-valor">Valor</label>
+                            <MoneyInput id="boleto-valor" required value={formData.valor} onChange={val => setFormData({ ...formData, valor: val.toString() })} />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="boleto-dataVencimento">Vencimento</label>
+                            <input id="boleto-dataVencimento" type="date" required value={formData.dataVencimento} onChange={e => {
+                                const dataVencimento = e.target.value;
+                                setFormData({ ...formData, dataVencimento });
+                                if (isParcelado) setParcelasDates(buildParcelasDates(dataVencimento, numeroParcelas));
+                            }} />
+                        </div>
                     </div>
-                </div>
+
+                    {!editingBoleto && (
+                        <div className="modal-section modal-fields">
+                            <label className="installment-toggle">
+                                <input type="checkbox" checked={isParcelado} onChange={e => {
+                                    const checked = e.target.checked;
+                                    setIsParcelado(checked);
+                                    setParcelasDates(checked ? buildParcelasDates(formData.dataVencimento, numeroParcelas) : []);
+                                }} />
+                                Parcelar Título?
+                            </label>
+                            {isParcelado && (
+                                <div className="modal-fields">
+                                    <div className="modal-row">
+                                        <div className="form-group">
+                                            <label htmlFor="boleto-numeroParcelas">Número de Parcelas</label>
+                                            <select id="boleto-numeroParcelas" value={numeroParcelas} onChange={e => {
+                                                const total = parseInt(e.target.value);
+                                                setNumeroParcelas(total);
+                                                setParcelasDates(buildParcelasDates(formData.dataVencimento, total));
+                                            }}>
+                                                {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => <option key={n} value={n}>{n}x</option>)}
+                                            </select>
+                                        </div>
+                                        <div className="form-group">
+                                            <span>Valor da Parcela</span>
+                                            <div className="static-val">
+                                                {(parseFloat(formData.valor || '0') / numeroParcelas).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="modal-fields">
+                                        <strong>Datas de vencimento das parcelas</strong>
+                                        <div className="modal-row">
+                                            {parcelasDates.map((date, index) => (
+                                                <div key={index} className="form-group">
+                                                    <label htmlFor={`parcela-${index}`}>Parcela {index + 1}</label>
+                                                    <input
+                                                        type="date"
+                                                        value={date}
+                                                        onChange={(e) => handleParcelaDateChange(index, e.target.value)}
+                                                        id={`parcela-${index}`}
+                                                    />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    <div className="form-group">
+                        <label htmlFor="boleto-observacoes">Observações</label>
+                        <textarea id="boleto-observacoes" value={formData.observacoes} onChange={e => setFormData({ ...formData, observacoes: e.target.value })} rows={2} />
+                    </div>
+                </AppModal>
             )}
 
             {showImportModal && (
-                <div className="modal-overlay" onClick={resetImport}>
-                    <div className="modal-content card import-modal-content" onClick={e => e.stopPropagation()}>
-                        <div className="modal-header">
-                            <div>
-                                <h2>Importar Boletos</h2>
-                                <p style={{ fontSize: '0.8rem', color: '#64748b' }}>{importFileName}</p>
-                            </div>
-                            <button className="modal-close" onClick={resetImport}><LuX size={20} /></button>
-                        </div>
-
-                        <div className="modal-body import-modal-body">
-                            <div className="import-summary">
-                                <div className="import-summary-icon"><LuFileText size={20} /></div>
-                                <div>
-                                    <strong>{importPreview.length} boleto(s) na prévia</strong>
-                                    <span>{selectedImportIds.length} selecionado(s)</span>
-                                </div>
-                            </div>
-
-                            <div className="import-table-wrapper">
-                                <table className="modern-table import-table">
-                                    <thead>
-                                        <tr>
-                                            <th></th>
-                                            <th>Fornecedor</th>
-                                            <th>Banco</th>
-                                            <th>Valor</th>
-                                            <th>Data</th>
-                                            <th>Status</th>
-                                            <th>Avisos</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {importPreview.map((boleto) => (
-                                            <tr key={boleto.tempId}>
-                                                <td>
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={selectedImportIds.includes(boleto.tempId)}
-                                                        onChange={() => toggleImportSelection(boleto.tempId)}
-                                                        aria-label={`Selecionar boleto de ${boleto.cliente}`}
-                                                    />
-                                                </td>
-                                                <td>
-                                                    <input
-                                                        value={boleto.cliente}
-                                                        onChange={(e) => updateImportPreview(boleto.tempId, 'cliente', e.target.value)}
-                                                    />
-                                                </td>
-                                                <td>
-                                                    <input
-                                                        value={boleto.banco}
-                                                        onChange={(e) => updateImportPreview(boleto.tempId, 'banco', e.target.value)}
-                                                    />
-                                                </td>
-                                                <td>
-                                                    <input
-                                                        type="number"
-                                                        min="0.01"
-                                                        step="0.01"
-                                                        value={boleto.valor || ''}
-                                                        onChange={(e) => updateImportPreview(boleto.tempId, 'valor', e.target.value)}
-                                                    />
-                                                </td>
-                                                <td>
-                                                    <input
-                                                        type="date"
-                                                        value={boleto.dataVencimento}
-                                                        onChange={(e) => updateImportPreview(boleto.tempId, 'dataVencimento', e.target.value)}
-                                                    />
-                                                </td>
-                                                <td>
-                                                    <select
-                                                        value={boleto.statusPagamento}
-                                                        onChange={(e) => updateImportPreview(boleto.tempId, 'statusPagamento', e.target.value)}
-                                                    >
-                                                        <option value="pendente">pendente</option>
-                                                        <option value="pago">pago</option>
-                                                    </select>
-                                                </td>
-                                                <td>
-                                                    <div className="import-warnings">
-                                                        <span className={`confidence-badge ${boleto.confidence >= 75 ? 'high' : boleto.confidence >= 45 ? 'medium' : 'low'}`}>
-                                                            {boleto.confidence}%
-                                                        </span>
-                                                        {boleto.warnings.length > 0 && (
-                                                            <span>{boleto.warnings.join(', ')}</span>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <div className="modal-actions">
-                            <button type="button" className="btn-secondary" onClick={resetImport}>Cancelar</button>
-                            <button
-                                type="button"
-                                className="btn-primary"
-                                onClick={handleConfirmImport}
-                                disabled={importarPdfMutation.isPending}
-                            >
-                                {importarPdfMutation.isPending ? 'Importando...' : 'Confirmar Importação'}
-                            </button>
+                <AppModal
+                    title="Importar Boletos"
+                    description={importFileName}
+                    size="table"
+                    onClose={resetImport}
+                    onConfirm={handleConfirmImport}
+                    busy={importarPdfMutation.isPending}
+                    confirmLabel={importarPdfMutation.isPending ? 'Importando...' : 'Confirmar Importação'}
+                >
+                    <div className="import-summary">
+                        <div className="import-summary-icon"><LuFileText size={20} /></div>
+                        <div>
+                            <strong>{importPreview.length} boleto(s) na prévia</strong>
+                            <span>{selectedImportIds.length} selecionado(s)</span>
                         </div>
                     </div>
-                </div>
+
+                    <div className="import-table-wrapper">
+                        <table className="modern-table import-table">
+                            <thead>
+                                <tr>
+                                    <th></th>
+                                    <th>Fornecedor</th>
+                                    <th>Banco</th>
+                                    <th>Valor</th>
+                                    <th>Data</th>
+                                    <th>Status</th>
+                                    <th>Avisos</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {importPreview.map((boleto) => (
+                                    <tr key={boleto.tempId}>
+                                        <td data-label="Selecionar">
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedImportIds.includes(boleto.tempId)}
+                                                onChange={() => toggleImportSelection(boleto.tempId)}
+                                                aria-label={`Selecionar boleto de ${boleto.cliente}`}
+                                            />
+                                        </td>
+                                        <td data-label="Fornecedor">
+                                            <input aria-label="Fornecedor"
+                                                value={boleto.cliente}
+                                                onChange={(e) => updateImportPreview(boleto.tempId, 'cliente', e.target.value)}
+                                            />
+                                        </td>
+                                        <td data-label="Banco">
+                                            <input aria-label="Banco"
+                                                value={boleto.banco}
+                                                onChange={(e) => updateImportPreview(boleto.tempId, 'banco', e.target.value)}
+                                            />
+                                        </td>
+                                        <td data-label="Valor">
+                                            <input aria-label="Valor"
+                                                type="number"
+                                                min="0.01"
+                                                step="0.01"
+                                                value={boleto.valor || ''}
+                                                onChange={(e) => updateImportPreview(boleto.tempId, 'valor', e.target.value)}
+                                            />
+                                        </td>
+                                        <td data-label="Data">
+                                            <input aria-label="Data"
+                                                type="date"
+                                                value={boleto.dataVencimento}
+                                                onChange={(e) => updateImportPreview(boleto.tempId, 'dataVencimento', e.target.value)}
+                                            />
+                                        </td>
+                                        <td data-label="Status">
+                                            <select aria-label="Status"
+                                                value={boleto.statusPagamento}
+                                                onChange={(e) => updateImportPreview(boleto.tempId, 'statusPagamento', e.target.value)}
+                                            >
+                                                <option value="pendente">pendente</option>
+                                                <option value="pago">pago</option>
+                                            </select>
+                                        </td>
+                                        <td data-label="Avisos">
+                                            <div className="import-warnings">
+                                                <span className={`confidence-badge ${boleto.confidence >= 75 ? 'high' : boleto.confidence >= 45 ? 'medium' : 'low'}`}>
+                                                    {boleto.confidence}%
+                                                </span>
+                                                {boleto.warnings.length > 0 && (
+                                                    <span>{boleto.warnings.join(', ')}</span>
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </AppModal>
             )}
 
 
@@ -729,18 +704,11 @@ export default function BoletosPage() {
                 .btn-modern-secondary { background: var(--surface); color: var(--text-primary); padding: 0.6rem 1.2rem; border-radius: 12px; font-size: 0.9rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; border: 1px solid var(--border); cursor: pointer; transition: all 0.2s; }
                 .btn-modern-secondary:hover { background: var(--surface-hover); transform: translateY(-2px); }
                 .import-pdf-button input { display: none; }
-                .import-modal-content { max-width: 1100px !important; width: 96%; }
-                .import-modal-body { padding: 1.25rem; }
-                .import-summary { display: flex; align-items: center; gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--background); margin-bottom: 1rem; }
+                .import-summary { display: flex; align-items: center; gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--background); }
                 .import-summary-icon { width: 40px; height: 40px; border-radius: 10px; background: rgba(79, 70, 229, 0.1); color: var(--primary); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
                 .import-summary strong { display: block; color: var(--text-primary); }
                 .import-summary span { display: block; color: var(--text-secondary); font-size: 0.85rem; }
-                .import-table-wrapper { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
-                .import-table { min-width: 980px; }
-                .import-table th, .import-table td { padding: 0.75rem; vertical-align: middle; }
-                .import-table input, .import-table select { padding: 0.55rem 0.65rem; border-radius: 8px; font-size: 0.85rem; }
-                .import-table input[type="checkbox"] { width: 18px; height: 18px; }
-                .import-warnings { display: flex; flex-direction: column; gap: 0.35rem; min-width: 140px; font-size: 0.76rem; color: var(--text-secondary); }
+                .import-warnings { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.76rem; color: var(--text-secondary); }
                 .confidence-badge { width: max-content; padding: 0.2rem 0.45rem; border-radius: 6px; font-weight: 800; font-size: 0.72rem; }
                 .confidence-badge.high { background: #d1fae5; color: #065f46; }
                 .confidence-badge.medium { background: #fef3c7; color: #92400e; }
@@ -753,13 +721,12 @@ export default function BoletosPage() {
                 .status-badge.pago { background: #d1fae5; color: #065f46; }
                 .status-badge.pendente { background: #fffbeb; color: #92400e; }
                 .status-badge.vencido { background: #fee2e2; color: #b91c1c; }
-                .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-                .static-val { padding: 0.6rem; background: white; border: 1px solid #e2e8f0; border-radius: 8px; font-weight: 700; color: #0ea5e9; }
+                .static-val { display: flex; align-items: center; min-height: 46px; color: var(--shell-link); font-weight: 650; }
+                .installment-toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; }
                 @media (max-width: 768px) {
                     .boletos-header-actions { width: 100%; justify-content: stretch; }
                     .boletos-header-actions button, .boletos-header-actions label { flex: 1; justify-content: center; }
-                    .import-modal-content { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
-                    .import-table { min-width: 900px; }
+
                 }
             `}</style>
         </div>

@@ -1,5 +1,8 @@
 'use client';
 
+import { AppModal } from '@/components/ui/AppModal';
+import { useConfirmDelete } from '@/components/ui/DeleteConfirmation';
+
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { PaymentStatus, ClosingType, Convenio } from '@/types';
 import {
@@ -21,7 +24,6 @@ import {
     LuTriangleAlert,
     LuPencil,
     LuTrash2,
-    LuX
 } from 'react-icons/lu';
 import '../shared-modern.css';
 
@@ -29,6 +31,7 @@ import '../shared-modern.css';
  * ConveniosPage - Fase 5 (Full CRUD & React Query)
  */
 export default function ConveniosPage() {
+    const confirmDelete = useConfirmDelete();
     // Hooks do Financeiro (Migrados)
     const createConvenioMutation = useCreateConvenio();
     const updateConvenioMutation = useUpdateConvenio();
@@ -221,7 +224,7 @@ export default function ConveniosPage() {
 
     const handleDelete = async (id: string, e?: React.MouseEvent) => {
         e?.stopPropagation();
-        if (confirm('Tem certeza que deseja excluir este convênio?')) {
+        if (await confirmDelete('Tem certeza que deseja excluir este convênio?')) {
             try {
                 await deleteConvenioMutation.mutateAsync(id);
                 toast.success('Convênio excluído');
@@ -356,99 +359,87 @@ export default function ConveniosPage() {
 
             {/* Modal de Cadastro (Standardized) */}
             {showModal && (
-                <div className="modal-overlay" onClick={resetForm}>
-                    <div className="modal-content card" onClick={e => e.stopPropagation()} style={{ maxWidth: '700px', width: '95%' }}>
-                        <div className="modal-header">
-                            <div>
-                                <h2>{editingConvenio ? 'Editar Convênio' : 'Novo Convênio'}</h2>
-                                <p style={{ fontSize: '0.8rem', color: '#64748b' }}>Configure os dados do fechamento</p>
-                            </div>
-                            <button className="modal-close" aria-label="Fechar formulário" disabled={isSaving} onClick={resetForm}><LuX size={20} /></button>
+                <AppModal
+                    title={editingConvenio ? 'Editar Convênio' : 'Novo Convênio'}
+                    description="Configure os dados do fechamento"
+                    onClose={resetForm}
+                    onSubmit={handleSubmit}
+                    busy={isSaving}
+                    confirmLabel={isSaving ? 'Salvando…' : 'Salvar Convênio'}
+                >
+                    <fieldset disabled={isSaving} className="modal-fields">
+                        {formError && <p role="alert" className="form-error">{formError}</p>}
+                        <div className="form-group">
+                            <label htmlFor="convenio-cliente">Empresa/Cliente *</label>
+                            <select id="convenio-cliente" required disabled={clientesLoading} value={formData.empresaCliente} onChange={e => setFormData({ ...formData, empresaCliente: e.target.value })}>
+                                <option value="">{clientesLoading ? 'Carregando clientes...' : 'Selecione...'}</option>
+                                {editingConvenio && formData.empresaCliente && !clientes.some(c => c.nome === formData.empresaCliente) && <option value={formData.empresaCliente}>{formData.empresaCliente} (cadastro anterior)</option>}
+                                {clientes.map(c => <option key={c.id} value={c.nome}>{c.nome}</option>)}
+                            </select>
+                            {clientesError && <p role="alert" className="form-error">Não foi possível atualizar os clientes. <button type="button" onClick={() => refetchClientes()}>Tentar novamente</button></p>}
+                            {!clientesLoading && !clientesError && clientes.length === 0 && <p>Nenhum cliente ativo encontrado. Cadastre ou ative um cliente em Configurações → Clientes / Empresas.</p>}
                         </div>
 
-                        <form onSubmit={handleSubmit}>
-                            <fieldset disabled={isSaving} className="modal-body" style={{ border: 0, margin: 0, minWidth: 0 }}>
-                                {formError && <p role="alert" className="form-error">{formError}</p>}
-                                <div className="form-group">
-                                    <label htmlFor="convenio-cliente">Empresa/Cliente *</label>
-                                    <select id="convenio-cliente" required disabled={clientesLoading} value={formData.empresaCliente} onChange={e => setFormData({ ...formData, empresaCliente: e.target.value })}>
-                                        <option value="">{clientesLoading ? 'Carregando clientes...' : 'Selecione...'}</option>
-                                        {editingConvenio && formData.empresaCliente && !clientes.some(c => c.nome === formData.empresaCliente) && <option value={formData.empresaCliente}>{formData.empresaCliente} (cadastro anterior)</option>}
-                                        {clientes.map(c => <option key={c.id} value={c.nome}>{c.nome}</option>)}
-                                    </select>
-                                    {clientesError && <p role="alert" className="form-error">Não foi possível atualizar os clientes. <button type="button" onClick={() => refetchClientes()}>Tentar novamente</button></p>}
-                                    {!clientesLoading && !clientesError && clientes.length === 0 && <p>Nenhum cliente ativo encontrado. Cadastre ou ative um cliente em Configurações → Clientes / Empresas.</p>}
-                                </div>
-
-                                <div className="grid-2">
-                                    <div className="form-group">
-                                        <label>Tipo de Fechamento *</label>
-                                        <select required value={formData.tipoFechamento} onChange={e => setFormData({ ...formData, tipoFechamento: e.target.value as ClosingType })}>
-                                            <option value="mensal">Mensal</option>
-                                            <option value="quinzenal">Quinzenal</option>
-                                            <option value="semanal">Semanal</option>
-                                            <option value="personalizado">Personalizado</option>
-                                        </select>
-                                    </div>
-                                    <div className="form-group">
-                                        <label>Período *</label>
-                                        <input required placeholder="Ex: Janeiro/2024" value={formData.periodoReferencia} onChange={e => setFormData({ ...formData, periodoReferencia: e.target.value })} />
-                                    </div>
-                                </div>
-
-                                <div className="grid-2">
-                                    <div className="form-group">
-                                        <label>Data Fechamento *</label>
-                                        <input type="date" required value={formData.dataFechamento} onChange={e => setFormData({ ...formData, dataFechamento: e.target.value })} />
-                                    </div>
-                                    <div className="form-group">
-                                        <label>Valor *</label>
-                                        <MoneyInput required value={formData.valorBoleto} onChange={val => setFormData({ ...formData, valorBoleto: val.toString() })} />
-                                    </div>
-                                </div>
-
-                                <div className="grid-2">
-                                    <div className="form-group">
-                                        <label>Banco *</label>
-                                        <input required value={formData.banco} onChange={e => setFormData({ ...formData, banco: e.target.value })} placeholder="Ex: Itaú" />
-                                    </div>
-                                    <div className="form-group">
-                                        <label>Vencimento *</label>
-                                        <input type="date" required value={formData.dataVencimento} onChange={e => setFormData({ ...formData, dataVencimento: e.target.value })} />
-                                    </div>
-                                </div>
-
-                                <div className="grid-2">
-                                    <div className="form-group">
-                                        <label>Status *</label>
-                                        <select value={formData.statusPagamento} onChange={e => setFormData({ ...formData, statusPagamento: e.target.value as PaymentStatus })}>
-                                            <option value="pendente">Pendente</option>
-                                            <option value="pago">Pago</option>
-                                            <option value="vencido">Vencido</option>
-                                            <option value="parcial">Parcial</option>
-                                        </select>
-                                    </div>
-                                    <div className="form-group">
-                                        <label>Data Pagamento</label>
-                                        <input type="date" value={formData.dataPagamento} onChange={e => setFormData({ ...formData, dataPagamento: e.target.value })} />
-                                    </div>
-                                </div>
-
-                                <div className="form-group">
-                                    <label>Observações</label>
-                                    <textarea value={formData.observacoes} onChange={e => setFormData({ ...formData, observacoes: e.target.value })} rows={2} />
-                                </div>
-                            </fieldset>
-
-                            <div className="modal-actions">
-                                <button type="button" className="btn-secondary" disabled={isSaving} onClick={resetForm}>Cancelar</button>
-                                <button type="submit" className="btn-primary" disabled={isSaving}>
-                                    {isSaving ? 'Salvando…' : 'Salvar Convênio'}
-                                </button>
+                        <div className="modal-row">
+                            <div className="form-group">
+                                <label htmlFor="convenio-tipoFechamento">Tipo de Fechamento *</label>
+                                <select id="convenio-tipoFechamento" required value={formData.tipoFechamento} onChange={e => setFormData({ ...formData, tipoFechamento: e.target.value as ClosingType })}>
+                                    <option value="mensal">Mensal</option>
+                                    <option value="quinzenal">Quinzenal</option>
+                                    <option value="semanal">Semanal</option>
+                                    <option value="personalizado">Personalizado</option>
+                                </select>
                             </div>
-                        </form>
-                    </div>
-                </div>
+                            <div className="form-group">
+                                <label htmlFor="convenio-periodoReferencia">Período *</label>
+                                <input id="convenio-periodoReferencia" required placeholder="Ex: Janeiro/2024" value={formData.periodoReferencia} onChange={e => setFormData({ ...formData, periodoReferencia: e.target.value })} />
+                            </div>
+                        </div>
+
+                        <div className="modal-row">
+                            <div className="form-group">
+                                <label htmlFor="convenio-dataFechamento">Data Fechamento *</label>
+                                <input id="convenio-dataFechamento" type="date" required value={formData.dataFechamento} onChange={e => setFormData({ ...formData, dataFechamento: e.target.value })} />
+                            </div>
+                            <div className="form-group">
+                                <label htmlFor="convenio-valorBoleto">Valor *</label>
+                                <MoneyInput id="convenio-valorBoleto" required value={formData.valorBoleto} onChange={val => setFormData({ ...formData, valorBoleto: val.toString() })} />
+                            </div>
+                        </div>
+
+                        <div className="modal-row">
+                            <div className="form-group">
+                                <label htmlFor="convenio-banco">Banco *</label>
+                                <input id="convenio-banco" required value={formData.banco} onChange={e => setFormData({ ...formData, banco: e.target.value })} placeholder="Ex: Itaú" />
+                            </div>
+                            <div className="form-group">
+                                <label htmlFor="convenio-dataVencimento">Vencimento *</label>
+                                <input id="convenio-dataVencimento" type="date" required value={formData.dataVencimento} onChange={e => setFormData({ ...formData, dataVencimento: e.target.value })} />
+                            </div>
+                        </div>
+
+                        <div className="modal-row">
+                            <div className="form-group">
+                                <label htmlFor="convenio-statusPagamento">Status *</label>
+                                <select id="convenio-statusPagamento" value={formData.statusPagamento} onChange={e => setFormData({ ...formData, statusPagamento: e.target.value as PaymentStatus })}>
+                                    <option value="pendente">Pendente</option>
+                                    <option value="pago">Pago</option>
+                                    <option value="vencido">Vencido</option>
+                                    <option value="parcial">Parcial</option>
+                                </select>
+                            </div>
+                            <div className="form-group">
+                                <label htmlFor="convenio-dataPagamento">Data Pagamento</label>
+                                <input id="convenio-dataPagamento" type="date" value={formData.dataPagamento} onChange={e => setFormData({ ...formData, dataPagamento: e.target.value })} />
+                            </div>
+                        </div>
+
+                        <div className="form-group">
+                            <label htmlFor="convenio-observacoes">Observações</label>
+                            <textarea id="convenio-observacoes" value={formData.observacoes} onChange={e => setFormData({ ...formData, observacoes: e.target.value })} rows={2} />
+                        </div>
+                    </fieldset>
+                </AppModal>
             )}
 
 
@@ -459,7 +450,6 @@ export default function ConveniosPage() {
                 .status-badge.pago { background: #d1fae5; color: #065f46; }
                 .status-badge.pendente { background: #fffbeb; color: #92400e; }
                 .status-badge.vencido { background: #fee2e2; color: #b91c1c; }
-                .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
             `}</style>
         </div>
     );

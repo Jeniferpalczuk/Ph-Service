@@ -1,5 +1,8 @@
 'use client';
 
+import { AppModal } from '@/components/ui/AppModal';
+import { useConfirmDelete } from '@/components/ui/DeleteConfirmation';
+
 import { useState, useMemo } from 'react';
 import { Saida, ExpenseCategory, PaymentMethod } from '@/types';
 import {
@@ -18,7 +21,6 @@ import {
     LuTrendingDown,
     LuPencil,
     LuTrash2,
-    LuX
 } from 'react-icons/lu';
 import '../shared-modern.css';
 
@@ -28,6 +30,7 @@ import '../shared-modern.css';
  * Implementado CRUD completo via Server Actions + React Query.
  */
 export default function SaidasPage() {
+    const confirmDelete = useConfirmDelete();
     // Hooks de Saídas
     const createSaidaMutation = useCreateSaida();
     const updateSaidaMutation = useUpdateSaida();
@@ -148,7 +151,7 @@ export default function SaidasPage() {
     };
 
     const handleDelete = async (id: string) => {
-        if (confirm('Excluir esta despesa?')) {
+        if (await confirmDelete('Excluir esta despesa?')) {
             try {
                 await deleteSaidaMutation.mutateAsync(id);
                 toast.success('Excluída com sucesso');
@@ -259,44 +262,33 @@ export default function SaidasPage() {
             </div>
 
             {showModal && (
-                <div className="modal-overlay" onClick={resetForm}>
-                    <div className="modal-content card" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '95%' }}>
-                        <div className="modal-header">
-                            <div>
-                                <h2>{editingSaida ? 'Editar Saída' : 'Nova Saída'}</h2>
-                            </div>
-                            <button className="btn-close" onClick={resetForm}><LuX size={18} /></button>
+                <AppModal
+                    title={editingSaida ? 'Editar Saída' : 'Nova Saída'}
+                    onClose={resetForm}
+                    onSubmit={handleSubmit}
+                    busy={createSaidaMutation.isPending || updateSaidaMutation.isPending}
+                    confirmLabel={editingSaida ? 'Salvar Alterações' : 'Confirmar Saída'}
+                >
+                    <div className="form-group"><label htmlFor="saida-descricao">Descrição *</label><input id="saida-descricao" required value={formData.descricao} onChange={e => setFormData({ ...formData, descricao: e.target.value })} /></div>
+                    <div className="form-group"><label htmlFor="saida-fornecedor">Fornecedor</label><input id="saida-fornecedor" value={formData.fornecedor} onChange={e => setFormData({ ...formData, fornecedor: e.target.value })} /></div>
+                    <div className="modal-row">
+                        <div className="form-group"><label htmlFor="saida-valor">Valor *</label><MoneyInput id="saida-valor" required value={formData.valor} onChange={val => setFormData({ ...formData, valor: val.toString() })} /></div>
+                        <div className="form-group"><label htmlFor="saida-data">Data *</label><input id="saida-data" type="date" required value={formData.data} onChange={e => setFormData({ ...formData, data: e.target.value })} /></div>
+                        <div className="form-group"><label htmlFor="saida-categoria">Categoria *</label>
+                            <select id="saida-categoria" value={formData.categoria} onChange={e => setFormData({ ...formData, categoria: e.target.value as ExpenseCategory })}>
+                                {Object.entries(CATEGORY_MAP).map(([l, v]) => <option key={v} value={v}>{l}</option>)}
+                            </select>
                         </div>
-                        <form onSubmit={handleSubmit} className="modern-form">
-                            <div className="form-group"><label>Descrição *</label><input required value={formData.descricao} onChange={e => setFormData({ ...formData, descricao: e.target.value })} /></div>
-                            <div className="form-group"><label>Fornecedor</label><input value={formData.fornecedor} onChange={e => setFormData({ ...formData, fornecedor: e.target.value })} /></div>
-                            <div className="grid-2">
-                                <div className="form-group"><label>Valor *</label><MoneyInput required value={formData.valor} onChange={val => setFormData({ ...formData, valor: val.toString() })} /></div>
-                                <div className="form-group"><label>Data *</label><input type="date" required value={formData.data} onChange={e => setFormData({ ...formData, data: e.target.value })} /></div>
-                                <div className="form-group"><label>Categoria *</label>
-                                    <select value={formData.categoria} onChange={e => setFormData({ ...formData, categoria: e.target.value as ExpenseCategory })}>
-                                        {Object.entries(CATEGORY_MAP).map(([l, v]) => <option key={v} value={v}>{l}</option>)}
-                                    </select>
-                                </div>
-                                <div className="form-group"><label>Pagamento *</label>
-                                    <select value={formData.formaPagamento} onChange={e => setFormData({ ...formData, formaPagamento: e.target.value as PaymentMethod })}>
-                                        {pagamentos.map(p => <option key={p} value={p}>{p.replace('_', ' ')}</option>)}
-                                    </select>
-                                </div>
-                            </div>
-                            <div className="modal-actions" style={{ marginTop: '2rem' }}>
-                                <button type="button" className="btn-secondary" onClick={resetForm}>Cancelar</button>
-                                <button type="submit" className="btn-primary" disabled={createSaidaMutation.isPending || updateSaidaMutation.isPending}>
-                                    {editingSaida ? 'Salvar Alterações' : 'Confirmar Saída'}
-                                </button>
-                            </div>
-                        </form>
+                        <div className="form-group"><label htmlFor="saida-formaPagamento">Pagamento *</label>
+                            <select id="saida-formaPagamento" value={formData.formaPagamento} onChange={e => setFormData({ ...formData, formaPagamento: e.target.value as PaymentMethod })}>
+                                {pagamentos.map(p => <option key={p} value={p}>{p.replace('_', ' ')}</option>)}
+                            </select>
+                        </div>
                     </div>
-                </div>
+                </AppModal>
             )}
             <style jsx>{`
                 .pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 1.5rem; border-top: 1px solid #f1f5f9; }
-                .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
                 .col-money-negative { color: #ef4444; font-weight: 700; text-align: right; }
                 .status-badge { padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; background: #f1f5f9; color: #475569; }
             `}</style>

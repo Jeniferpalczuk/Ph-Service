@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowRight, Bell, Maximize, Minimize, Moon, Search, Sun, X } from 'lucide-react';
+import { AppModal } from './ui/AppModal';
+import { ArrowRight, Bell, Maximize, Minimize, Moon, Search, Sun } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useApp } from '@/context/AppContext';
 import BrandLogo from '@/components/BrandLogo';
@@ -37,17 +37,14 @@ function ModuleSearch() {
     }, []);
 
     return (
-        <Dialog.Root open={open} onOpenChange={value => { setQuery(''); setOpen(value); }}>
-            <Dialog.Trigger className="topbar-search" aria-label="Buscar módulos">
+        <>
+            <button type="button" className="topbar-search" aria-haspopup="dialog" aria-expanded={open}
+                aria-label="Buscar módulos" onClick={() => { setQuery(''); setOpen(true); }}>
                 <Search size={18} /><span>Buscar módulos</span><kbd>Ctrl K</kbd>
-            </Dialog.Trigger>
-            <Dialog.Portal>
-                <Dialog.Overlay className="shell-overlay" />
-                <Dialog.Content className="shell-search" aria-describedby={undefined}>
-                    <Dialog.Title className="tw:sr-only">Buscar módulos</Dialog.Title>
-                    <div className="tw:flex tw:items-center tw:gap-3 tw:px-4">
-                        <Search size={20} />
-                        <input type="search" aria-label="Nome do módulo" placeholder="Buscar módulos"
+            </button>
+            {open && (
+                <AppModal title="Buscar módulos" size="compact" onClose={() => setOpen(false)} autoFocusInput>
+                    <input type="search" aria-label="Nome do módulo" placeholder="Buscar módulos"
                             value={query} onChange={event => setQuery(event.target.value)}
                             onKeyDown={event => {
                                 if (event.key === 'Enter' && results.length) {
@@ -55,19 +52,15 @@ function ModuleSearch() {
                                     router.push(results[0].href);
                                 }
                             }} />
-                        <Dialog.Close aria-label="Fechar busca" className="topbar-action"><X size={18} /></Dialog.Close>
-                    </div>
                     <div className="shell-results">
                         {results.map(({ href, label, icon: Icon }) => (
-                            <Dialog.Close asChild key={href}>
-                                <Link href={href}><Icon size={18} />{label}</Link>
-                            </Dialog.Close>
+                            <Link key={href} href={href} onClick={() => setOpen(false)}><Icon size={18} />{label}</Link>
                         ))}
                         {!results.length && <p role="status">Nenhum módulo encontrado.</p>}
                     </div>
-                </Dialog.Content>
-            </Dialog.Portal>
-        </Dialog.Root>
+                </AppModal>
+            )}
+        </>
     );
 }
 

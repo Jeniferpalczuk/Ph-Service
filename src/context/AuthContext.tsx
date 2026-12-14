@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useMemo, ReactNo
 import { createClient } from '@/lib/supabase/client';
 import { User, Session } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 
 interface AuthContextType {
     user: User | null;
@@ -113,7 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.error('Error updating password:', error);
             throw error;
         }
-        alert('Senha atualizada com sucesso!');
+        toast.success('Senha atualizada com sucesso!');
     };
 
     const signOut = async () => {

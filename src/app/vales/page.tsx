@@ -1,5 +1,8 @@
 'use client';
 
+import { AppModal } from '@/components/ui/AppModal';
+import { useConfirmDelete } from '@/components/ui/DeleteConfirmation';
+
 import { useState, useMemo } from 'react';
 import { Vale, ValeStatus } from '@/types';
 import {
@@ -18,7 +21,6 @@ import {
     LuClock,
     LuPencil,
     LuTrash2,
-    LuX
 } from 'react-icons/lu';
 import '../shared-modern.css';
 
@@ -28,6 +30,7 @@ import '../shared-modern.css';
  * Migrada para React Query com Skeletons e Toast.
  */
 export default function ValesPage() {
+    const confirmDelete = useConfirmDelete();
     // Hooks de Vales (Migrados)
     const createValeMutation = useCreateVale();
     const updateValeMutation = useUpdateVale();
@@ -142,7 +145,7 @@ export default function ValesPage() {
     };
 
     const handleDelete = async (id: string) => {
-        if (confirm('Tem certeza que deseja excluir este vale?')) {
+        if (await confirmDelete('Tem certeza que deseja excluir este vale?')) {
             try {
                 await deleteValeMutation.mutateAsync(id);
                 toast.success('Vale excluído');
@@ -273,58 +276,46 @@ export default function ValesPage() {
             </div>
 
             {showModal && (
-                <div className="modal-overlay" onClick={resetForm}>
-                    <div className="modal-content card" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '95%' }}>
-                        <div className="modal-header">
-                            <div>
-                                <h2>{editingItem ? 'Editar Vale' : 'Novo Vale'}</h2>
-                                <p style={{ fontSize: '0.8rem', color: '#64748b' }}>Registre o adiantamento</p>
-                            </div>
-                            <button className="modal-close" onClick={resetForm}><LuX size={18} /></button>
-                        </div>
-
-                        <form onSubmit={handleSubmit} className="modern-form">
-                            <div className="form-group" style={{ marginBottom: '1rem' }}>
-                                <label>Funcionário *</label>
-                                <select required value={formData.funcionario} onChange={e => setFormData({ ...formData, funcionario: e.target.value })}>
-                                    <option value="">Selecione...</option>
-                                    {funcionariosList.map(f => <option key={f.id} value={f.nome}>{f.nome}</option>)}
-                                </select>
-                            </div>
-
-                            <div className="grid-2">
-                                <div className="form-group">
-                                    <label>Valor *</label>
-                                    <MoneyInput required value={formData.valor} onChange={val => setFormData({ ...formData, valor: val.toString() })} />
-                                </div>
-                                <div className="form-group">
-                                    <label>Data *</label>
-                                    <input type="date" required value={formData.data} onChange={e => setFormData({ ...formData, data: e.target.value })} />
-                                </div>
-                            </div>
-
-                            <div className="form-group" style={{ marginTop: '1rem' }}>
-                                <label>Motivo *</label>
-                                <input required value={formData.motivo} onChange={e => setFormData({ ...formData, motivo: e.target.value })} placeholder="Ex: Adiantamento" />
-                            </div>
-
-                            <div className="form-group" style={{ marginTop: '1rem' }}>
-                                <label>Status *</label>
-                                <select value={formData.status} onChange={e => setFormData({ ...formData, status: e.target.value as ValeStatus })}>
-                                    <option value="aberto">Aberto</option>
-                                    <option value="quitado">Quitado</option>
-                                </select>
-                            </div>
-
-                            <div className="modal-actions">
-                                <button type="button" className="btn-secondary" onClick={resetForm}>Cancelar</button>
-                                <button type="submit" className="btn-primary" disabled={createValeMutation.isPending || updateValeMutation.isPending}>
-                                    Salvar Vale
-                                </button>
-                            </div>
-                        </form>
+                <AppModal
+                    title={editingItem ? 'Editar Vale' : 'Novo Vale'}
+                    description="Registre o adiantamento"
+                    onClose={resetForm}
+                    onSubmit={handleSubmit}
+                    busy={createValeMutation.isPending || updateValeMutation.isPending}
+                    confirmLabel="Salvar Vale"
+                >
+                    <div className="form-group">
+                        <label htmlFor="vale-funcionario">Funcionário *</label>
+                        <select id="vale-funcionario" required value={formData.funcionario} onChange={e => setFormData({ ...formData, funcionario: e.target.value })}>
+                            <option value="">Selecione...</option>
+                            {funcionariosList.map(f => <option key={f.id} value={f.nome}>{f.nome}</option>)}
+                        </select>
                     </div>
-                </div>
+
+                    <div className="modal-row">
+                        <div className="form-group">
+                            <label htmlFor="vale-valor">Valor *</label>
+                            <MoneyInput id="vale-valor" required value={formData.valor} onChange={val => setFormData({ ...formData, valor: val.toString() })} />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="vale-data">Data *</label>
+                            <input id="vale-data" type="date" required value={formData.data} onChange={e => setFormData({ ...formData, data: e.target.value })} />
+                        </div>
+                    </div>
+
+                    <div className="form-group">
+                        <label htmlFor="vale-motivo">Motivo *</label>
+                        <input id="vale-motivo" required value={formData.motivo} onChange={e => setFormData({ ...formData, motivo: e.target.value })} placeholder="Ex: Adiantamento" />
+                    </div>
+
+                    <div className="form-group">
+                        <label htmlFor="vale-status">Status *</label>
+                        <select id="vale-status" value={formData.status} onChange={e => setFormData({ ...formData, status: e.target.value as ValeStatus })}>
+                            <option value="aberto">Aberto</option>
+                            <option value="quitado">Quitado</option>
+                        </select>
+                    </div>
+                </AppModal>
             )}
 
             <style jsx>{`
@@ -341,7 +332,6 @@ export default function ValesPage() {
                 .status-badge.quitado { background: #d1fae5; color: #065f46; }
                 .status-badge.aberto { background: #fffbeb; color: #92400e; }
                 .col-money-negative { color: #ef4444; font-weight: 700; text-align: right; }
-                .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
             `}</style>
         </div>
     );

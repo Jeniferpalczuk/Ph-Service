@@ -1,7 +1,7 @@
 'use client';
 
-import { useDeferredValue, useEffect, useRef, useState, type FormEvent } from 'react';
-import { LuBriefcaseBusiness, LuEye, LuPlus, LuSearch, LuUsersRound, LuX, LuPencil, LuTrash2, LuChevronLeft, LuChevronRight, LuRotateCw } from 'react-icons/lu';
+import { useDeferredValue, useRef, useState, type FormEvent } from 'react';
+import { LuBriefcaseBusiness, LuEye, LuPlus, LuSearch, LuUsersRound, LuPencil, LuTrash2, LuChevronLeft, LuChevronRight, LuRotateCw } from 'react-icons/lu';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '@/context/AuthContext';
 import { isAdminUser } from '@/lib/admin';
@@ -9,6 +9,8 @@ import { MoneyInput } from '@/components/MoneyInput';
 import { useFuncionariosList, useFuncionariosOverview, useCreateFuncionario, useUpdateFuncionario, useDeleteFuncionario } from '@/hooks/cadastros/useFuncionarios';
 import { createFuncionarioSchema } from '@/lib/validations/funcionarios';
 import type { Funcionario } from '@/types';
+import { AppModal } from '@/components/ui/AppModal';
+import { useConfirmDelete } from '@/components/ui/DeleteConfirmation';
 import './funcionarios.css';
 
 type Situacao = 'ativos' | 'desligados' | 'todos';
@@ -94,7 +96,7 @@ function EmployeeStatus({ employee }: { employee: Funcionario }) {
 }
 
 function EmployeeDialog({ employee, mode, onClose, onEdit }: { employee: Funcionario | null; mode: 'view' | 'edit' | 'create'; onClose: () => void; onEdit: () => void }) {
-    const dialog = useRef<HTMLDialogElement>(null);
+    const confirmDelete = useConfirmDelete();
     const { user } = useAuth();
     const create = useCreateFuncionario();
     const update = useUpdateFuncionario();
@@ -103,13 +105,6 @@ function EmployeeDialog({ employee, mode, onClose, onEdit }: { employee: Funcion
     const busy = useRef(false);
     const [form, setForm] = useState({ nome: employee?.nome ?? '', cargo: employee?.cargo ?? '', telefone: employee?.telefone ?? '', salarioBase: employee?.salarioBase?.toString() ?? '', dataAdmissao: dateInput(employee?.dataAdmissao), dataDemissao: dateInput(employee?.dataDemissao), ativo: employee ? Boolean(isActive(employee)) : true });
     const [error, setError] = useState('');
-    useEffect(() => {
-        const element = dialog.current;
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        element?.showModal();
-        return () => { element?.close(); document.body.style.overflow = previousOverflow; };
-    }, []);
 
     const close = () => { if (!busy.current) onClose(); };
     async function save(event: FormEvent<HTMLFormElement>) {
@@ -131,7 +126,7 @@ function EmployeeDialog({ employee, mode, onClose, onEdit }: { employee: Funcion
     }
 
     async function deleteEmployee() {
-        if (!employee || busy.current || !window.confirm(`Excluir permanentemente o cadastro de ${employee.nome}? O histórico financeiro pode ser afetado.`)) return;
+        if (!employee || busy.current || !await confirmDelete(`Excluir permanentemente o cadastro de ${employee.nome}? O histórico financeiro pode ser afetado.`)) return;
         busy.current = true;
         setError('');
         try { await remove.mutateAsync(employee.id); toast.success('Funcionário excluído.'); onClose(); }
@@ -139,25 +134,54 @@ function EmployeeDialog({ employee, mode, onClose, onEdit }: { employee: Funcion
         finally { busy.current = false; }
     }
 
-    return <dialog ref={dialog} className="employee-dialog" aria-labelledby="employee-dialog-title" onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
-        <div className="employee-dialog-inner">
-            <header className="employee-dialog-header"><div><h2 id="employee-dialog-title">{mode === 'view' ? 'Cadastro do funcionário' : mode === 'edit' ? 'Editar funcionário' : 'Novo funcionário'}</h2><p>{mode === 'view' ? 'Informações da equipe' : 'Preencha as informações do cadastro.'}</p></div><button type="button" className="employee-close" onClick={close} disabled={saving} aria-label="Fechar cadastro"><LuX size={21} /></button></header>
-            {mode === 'view' && employee ? <>
-                <div className="employee-detail-content"><div className="employee-detail-identity"><span className="employee-avatar" aria-hidden="true">{initials(employee.nome)}</span><div><h3>{employee.nome}</h3><p>{employee.cargo}</p></div><EmployeeStatus employee={employee} /></div>
-                    <dl className="employee-details"><div><dt>Remuneração base</dt><dd>{remuneration(employee)}{employee.salarioBase != null && period(employee.cargo)}</dd></div><div><dt>Telefone</dt><dd>{employee.telefone ? <a href={`tel:${employee.telefone.replace(/[^\d+]/g, '')}`}>{employee.telefone}</a> : 'Não informado'}</dd></div><div><dt>Data de admissão</dt><dd>{displayDate(employee.dataAdmissao)}</dd></div>{!isActive(employee) && <div><dt>Data de desligamento</dt><dd>{displayDate(employee.dataDemissao)}</dd></div>}</dl>
-                    {error && <p className="employee-form-error" role="alert">{error}</p>}
-                </div>
-                <footer className="employee-dialog-actions">{isAdminUser(user) && <button type="button" className="employee-delete" disabled={saving} onClick={deleteEmployee}><LuTrash2 size={17} /> {remove.isPending ? 'Excluindo...' : 'Excluir cadastro'}</button>}<button type="button" className="employees-primary" disabled={saving} onClick={onEdit}><LuPencil size={17} /> Editar cadastro</button></footer>
-            </> : <form onSubmit={save}>
-                <div className="employee-form-fields">
-                    <label htmlFor="employee-name">Nome completo <span>*</span><input id="employee-name" required minLength={2} maxLength={100} autoComplete="name" value={form.nome} onChange={event => setForm({ ...form, nome: event.target.value })} /></label>
-                    <div className="employee-form-row"><label htmlFor="employee-role">Cargo / função <span>*</span><input id="employee-role" required minLength={2} maxLength={50} value={form.cargo} onChange={event => setForm({ ...form, cargo: event.target.value })} /></label><label htmlFor="employee-pay">Remuneração base (R$)<MoneyInput id="employee-pay" value={form.salarioBase} onChange={value => setForm({ ...form, salarioBase: value.toString() })} /><small>{period(form.cargo) === '/dia' ? 'Valor por dia para diaristas.' : 'Valor mensal.'}</small></label></div>
-                    <div className="employee-form-row"><label htmlFor="employee-phone">Telefone<input id="employee-phone" type="tel" autoComplete="tel" maxLength={20} value={form.telefone} onChange={event => setForm({ ...form, telefone: event.target.value })} /></label><label htmlFor="employee-status">Situação<select id="employee-status" value={form.ativo ? 'ativo' : 'desligado'} onChange={event => setForm({ ...form, ativo: event.target.value === 'ativo', dataDemissao: event.target.value === 'ativo' ? '' : form.dataDemissao })}><option value="ativo">Ativo</option><option value="desligado">Desligado</option></select></label></div>
-                    <div className="employee-form-row"><label htmlFor="employee-start">Data de admissão<input id="employee-start" type="date" value={form.dataAdmissao} onChange={event => setForm({ ...form, dataAdmissao: event.target.value })} /></label><label htmlFor="employee-end">Data de desligamento<input id="employee-end" type="date" min={form.dataAdmissao || undefined} value={form.dataDemissao} onChange={event => setForm({ ...form, dataDemissao: event.target.value, ativo: event.target.value ? false : form.ativo })} /></label></div>
-                    {error && <p className="employee-form-error" role="alert">{error}</p>}
-                </div>
-                <footer className="employee-dialog-actions"><button type="button" className="employees-outline" onClick={close} disabled={saving}>Cancelar</button><button type="submit" className="employees-primary" disabled={saving}>{saving ? 'Salvando...' : employee ? 'Salvar alterações' : 'Cadastrar funcionário'}</button></footer>
-            </form>}
-        </div>
-    </dialog>;
+    if (mode === 'view' && employee) {
+        return (
+            <AppModal
+                title="Cadastro do funcionário"
+                description="Informações da equipe"
+                onClose={close}
+                busy={saving}
+                actions={<>
+                    {isAdminUser(user) && (
+                        <button type="button" className="modal-delete" disabled={saving} onClick={deleteEmployee}>
+                            <LuTrash2 size={17} /> {remove.isPending ? 'Excluindo...' : 'Excluir cadastro'}
+                        </button>
+                    )}
+                    <button type="button" className="modal-primary" disabled={saving} onClick={onEdit}>
+                        <LuPencil size={17} /> Editar cadastro
+                    </button>
+                </>}
+            >
+                <div className="employee-detail-identity"><span className="employee-avatar" aria-hidden="true">{initials(employee.nome)}</span><div><h3>{employee.nome}</h3><p>{employee.cargo}</p></div><EmployeeStatus employee={employee} /></div>
+                <dl className="employee-details"><div><dt>Remuneração base</dt><dd>{remuneration(employee)}{employee.salarioBase != null && period(employee.cargo)}</dd></div><div><dt>Telefone</dt><dd>{employee.telefone ? <a href={`tel:${employee.telefone.replace(/[^\d+]/g, '')}`}>{employee.telefone}</a> : 'Não informado'}</dd></div><div><dt>Data de admissão</dt><dd>{displayDate(employee.dataAdmissao)}</dd></div>{!isActive(employee) && <div><dt>Data de desligamento</dt><dd>{displayDate(employee.dataDemissao)}</dd></div>}</dl>
+                {error && <p className="employee-form-error" role="alert">{error}</p>}
+            </AppModal>
+        );
+    }
+
+    return (
+        <AppModal
+            title={employee ? 'Editar funcionário' : 'Novo funcionário'}
+            description="Preencha as informações do cadastro."
+            onClose={close}
+            onSubmit={save}
+            busy={saving}
+            confirmLabel={saving ? 'Salvando...' : employee ? 'Salvar alterações' : 'Cadastrar funcionário'}
+        >
+            <label className="modal-label" htmlFor="employee-name">Nome completo *<input id="employee-name" required minLength={2} maxLength={100} autoComplete="name" value={form.nome} onChange={event => setForm({ ...form, nome: event.target.value })} /></label>
+            <div className="modal-row">
+                <label className="modal-label" htmlFor="employee-role">Cargo / função *<input id="employee-role" required minLength={2} maxLength={50} value={form.cargo} onChange={event => setForm({ ...form, cargo: event.target.value })} /></label>
+                <label className="modal-label" htmlFor="employee-pay">Remuneração base (R$)<MoneyInput id="employee-pay" value={form.salarioBase} onChange={value => setForm({ ...form, salarioBase: value.toString() })} /><small>{period(form.cargo) === '/dia' ? 'Valor por dia para diaristas.' : 'Valor mensal.'}</small></label>
+            </div>
+            <div className="modal-row">
+                <label className="modal-label" htmlFor="employee-phone">Telefone<input id="employee-phone" type="tel" autoComplete="tel" maxLength={20} value={form.telefone} onChange={event => setForm({ ...form, telefone: event.target.value })} /></label>
+                <label className="modal-label" htmlFor="employee-status">Situação<select id="employee-status" value={form.ativo ? 'ativo' : 'desligado'} onChange={event => setForm({ ...form, ativo: event.target.value === 'ativo', dataDemissao: event.target.value === 'ativo' ? '' : form.dataDemissao })}><option value="ativo">Ativo</option><option value="desligado">Desligado</option></select></label>
+            </div>
+            <div className="modal-row">
+                <label className="modal-label" htmlFor="employee-start">Data de admissão<input id="employee-start" type="date" value={form.dataAdmissao} onChange={event => setForm({ ...form, dataAdmissao: event.target.value })} /></label>
+                <label className="modal-label" htmlFor="employee-end">Data de desligamento<input id="employee-end" type="date" min={form.dataAdmissao || undefined} value={form.dataDemissao} onChange={event => setForm({ ...form, dataDemissao: event.target.value, ativo: event.target.value ? false : form.ativo })} /></label>
+            </div>
+            {error && <p className="employee-form-error" role="alert">{error}</p>}
+        </AppModal>
+    );
 }

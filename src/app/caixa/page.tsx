@@ -1,5 +1,8 @@
 'use client';
 
+import { AppModal } from '@/components/ui/AppModal';
+import { useConfirmDelete } from '@/components/ui/DeleteConfirmation';
+
 import { useState, useMemo } from 'react';
 import { FechamentoCaixa } from '@/types';
 import {
@@ -22,9 +25,9 @@ import {
     LuMoon,
     LuPencil,
     LuTrash2,
-    LuX
 } from 'react-icons/lu';
 import '../shared-modern.css';
+import './fechamento.css';
 
 function getTodayInputDate() {
     const today = new Date();
@@ -47,6 +50,7 @@ type CaixaFormErrors = {
  * Migrada para React Query com Skeletons e Toast.
  */
 export default function CaixaPage() {
+    const confirmDelete = useConfirmDelete();
     // Hooks do Caixa
     const createCaixaMutation = useCreateCaixa();
     const deleteCaixaMutation = useDeleteCaixa();
@@ -201,7 +205,7 @@ export default function CaixaPage() {
     };
 
     const handleDelete = async (id: string) => {
-        if (confirm('Excluir este fechamento?')) {
+        if (await confirmDelete('Excluir este fechamento?')) {
             try {
                 await deleteCaixaMutation.mutateAsync(id);
                 toast.success('Fechamento excluído');
@@ -334,164 +338,157 @@ export default function CaixaPage() {
             </div>
 
             {showModal && (
-                <div className="modal-overlay" onClick={resetForm}>
-                    <div className="modal-content card" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '95%' }}>
-                        <div className="modal-header">
-                            <div>
-                                <h2>{editingItem ? 'Editar Fechamento' : 'Novo Fechamento'}</h2>
-                            </div>
-                            <button className="btn-close" onClick={resetForm}><LuX size={18} /></button>
+                <AppModal
+                    title={editingItem ? 'Editar Fechamento' : 'Novo Fechamento'}
+                    onClose={resetForm}
+                    onSubmit={handleSubmit}
+                    noValidate
+                    busy={createCaixaMutation.isPending}
+                    confirmLabel="Confirmar Fechamento"
+                >
+                    <div className="caixa-turno">
+                        <div className="form-group">
+                            <label htmlFor="caixa-data">Data *</label>
+                            <input
+                                id="caixa-data"
+                                type="date"
+                                required
+                                aria-invalid={Boolean(formErrors.data)}
+                                aria-describedby={formErrors.data ? 'caixa-data-error' : undefined}
+                                value={formData.data}
+                                onChange={e => {
+                                    setFormData({ ...formData, data: e.target.value });
+                                    clearFormError('data');
+                                }}
+                            />
+                            {formErrors.data && <span id="caixa-data-error" className="field-error" role="alert">{formErrors.data}</span>}
                         </div>
-
-                        <form onSubmit={handleSubmit} className="modern-form" noValidate>
-                            <div className="grid-2">
-                                <div className="form-group">
-                                    <label htmlFor="caixa-data">Data *</label>
-                                    <input
-                                        id="caixa-data"
-                                        type="date"
-                                        required
-                                        aria-invalid={Boolean(formErrors.data)}
-                                        aria-describedby={formErrors.data ? 'caixa-data-error' : undefined}
-                                        value={formData.data}
-                                        onChange={e => {
-                                            setFormData({ ...formData, data: e.target.value });
-                                            clearFormError('data');
-                                        }}
-                                    />
-                                    {formErrors.data && <span id="caixa-data-error" className="field-error" role="alert">{formErrors.data}</span>}
-                                </div>
-                                <div className="form-group">
-                                    <label htmlFor="caixa-turno">Turno *</label>
-                                    <select id="caixa-turno" value={formData.turno} onChange={e => setFormData({ ...formData, turno: e.target.value as 'manha' | 'tarde' })}>
-                                        <option value="manha">Manhã</option>
-                                        <option value="tarde">Tarde</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div className="form-group">
-                                <label htmlFor="caixa-funcionario">Funcionário *</label>
-                                <select
-                                    id="caixa-funcionario"
-                                    required
-                                    disabled={isLoadingFuncionarios || isFuncionariosError || employees.length === 0}
-                                    aria-invalid={Boolean(formErrors.funcionario)}
-                                    aria-describedby={formErrors.funcionario ? 'caixa-funcionario-error' : 'caixa-funcionario-hint'}
-                                    value={formData.funcionario}
-                                    onChange={e => {
-                                        setFormData({ ...formData, funcionario: e.target.value });
-                                        clearFormError('funcionario');
-                                    }}
-                                >
-                                    <option value="">
-                                        {isLoadingFuncionarios
-                                            ? 'Carregando funcionários...'
-                                            : isFuncionariosError
-                                                ? 'Não foi possível carregar'
-                                                : employees.length === 0
-                                                    ? 'Cadastre um funcionário ativo'
-                                                    : 'Selecione...'}
-                                    </option>
-                                    {employees.map(f => <option key={f.id} value={f.nome}>{f.nome}</option>)}
-                                </select>
-                                {formErrors.funcionario ? (
-                                    <span id="caixa-funcionario-error" className="field-error" role="alert">{formErrors.funcionario}</span>
-                                ) : (
-                                    <span id="caixa-funcionario-hint" className="field-hint">
-                                        {isFuncionariosError
-                                            ? 'Atualize a página para tentar carregar a lista novamente.'
-                                            : employees.length === 0 && !isLoadingFuncionarios
-                                                ? 'É necessário ter um funcionário ativo cadastrado.'
-                                                : 'Selecione quem está responsável pelo turno.'}
-                                    </span>
-                                )}
-                            </div>
-
-                            <div style={{ marginBottom: '1rem', fontWeight: 700, fontSize: '0.8rem', color: '#64748b' }}>ENTRADAS</div>
-                            {formData.turno === 'tarde' && (
-                                <p className="field-hint" id="caixa-totais-dia-hint">
-                                    Informe o total do dia em Pix PagBank, débito, crédito e alimentação.
-                                    Ao salvar, o sistema desconta os valores da manhã da mesma data e registra apenas a diferença da tarde.
-                                    O fechamento da manhã precisa estar salvo. Dinheiro e saídas devem ser apenas do turno da tarde.
-                                </p>
-                            )}
-                            <div className="grid-3">
-                                <div className="form-group"><label>Dinheiro</label><MoneyInput value={formData.dinheiro} onChange={v => setFormData({ ...formData, dinheiro: v.toString() })} /></div>
-                                <div className="form-group"><label htmlFor="caixa-pix">Pix PagBank{formData.turno === 'tarde' ? ' (total do dia)' : ''}</label><MoneyInput id="caixa-pix" aria-describedby={formData.turno === 'tarde' ? 'caixa-totais-dia-hint' : undefined} value={formData.pix} onChange={v => setFormData({ ...formData, pix: v.toString() })} /></div>
-                                <div className="form-group"><label htmlFor="caixa-debito">Débito{formData.turno === 'tarde' ? ' (total do dia)' : ''}</label><MoneyInput id="caixa-debito" aria-describedby={formData.turno === 'tarde' ? 'caixa-totais-dia-hint' : undefined} value={formData.debito} onChange={v => setFormData({ ...formData, debito: v.toString() })} /></div>
-                                <div className="form-group"><label htmlFor="caixa-credito">Crédito{formData.turno === 'tarde' ? ' (total do dia)' : ''}</label><MoneyInput id="caixa-credito" aria-describedby={formData.turno === 'tarde' ? 'caixa-totais-dia-hint' : undefined} value={formData.credito} onChange={v => setFormData({ ...formData, credito: v.toString() })} /></div>
-                                <div className="form-group"><label htmlFor="caixa-alimentacao">Alimentação{formData.turno === 'tarde' ? ' (total do dia)' : ''}</label><MoneyInput id="caixa-alimentacao" aria-describedby={formData.turno === 'tarde' ? 'caixa-totais-dia-hint' : undefined} value={formData.alimentacao} onChange={v => setFormData({ ...formData, alimentacao: v.toString() })} /></div>
-                                <div className="form-group">
-                                    <label htmlFor="caixa-saidas">Saídas</label>
-                                    <MoneyInput
-                                        id="caixa-saidas"
-                                        value={formData.saidas}
-                                        aria-invalid={Boolean(formErrors.saidas)}
-                                        aria-describedby={formErrors.saidas ? 'caixa-saidas-error' : undefined}
-                                        onChange={v => {
-                                            setFormData({ ...formData, saidas: v.toString() });
-                                            clearFormError('saidas');
-                                        }}
-                                    />
-                                    {formErrors.saidas && <span id="caixa-saidas-error" className="field-error" role="alert">{formErrors.saidas}</span>}
-                                </div>
-                            </div>
-
-                            {hasSaidaValue && (
-                                <div className="form-group saida-descricao-field">
-                                    <label htmlFor="caixa-saida-descricao">Nome da saída *</label>
-                                    <input
-                                        id="caixa-saida-descricao"
-                                        required
-                                        maxLength={200}
-                                        aria-invalid={Boolean(formErrors.saidaDescricao)}
-                                        aria-describedby="caixa-saida-descricao-hint"
-                                        value={formData.saidaDescricao}
-                                        onChange={e => {
-                                            setFormData({ ...formData, saidaDescricao: e.target.value });
-                                            clearFormError('saidaDescricao');
-                                        }}
-                                        placeholder="Ex: compra de gelo, motoboy, material de limpeza"
-                                    />
-                                    <span id="caixa-saida-descricao-hint" className={formErrors.saidaDescricao ? 'field-error' : 'field-hint'} role={formErrors.saidaDescricao ? 'alert' : undefined}>
-                                        {formErrors.saidaDescricao || 'Descreva o motivo da saída (até 200 caracteres).'}
-                                    </span>
-                                </div>
-                            )}
-
-                            <div className="modal-actions" style={{ marginTop: '2rem' }}>
-                                <button type="button" className="btn-secondary" onClick={resetForm}>Cancelar</button>
-                                <button type="submit" className="btn-primary" disabled={createCaixaMutation.isPending}>
-                                    Confirmar Fechamento
-                                </button>
-                            </div>
-                        </form>
+                        <div className="form-group">
+                            <label htmlFor="caixa-turno">Turno *</label>
+                            <select id="caixa-turno" value={formData.turno} onChange={e => setFormData({ ...formData, turno: e.target.value as 'manha' | 'tarde' })}>
+                                <option value="manha">Manhã</option>
+                                <option value="tarde">Tarde</option>
+                            </select>
+                        </div>
                     </div>
-                </div>
+
+                    <div className="form-group">
+                        <label htmlFor="caixa-funcionario">Funcionário *</label>
+                        <select
+                            id="caixa-funcionario"
+                            required
+                            disabled={isLoadingFuncionarios || isFuncionariosError || employees.length === 0}
+                            aria-invalid={Boolean(formErrors.funcionario)}
+                            aria-describedby={formErrors.funcionario ? 'caixa-funcionario-error' : 'caixa-funcionario-hint'}
+                            value={formData.funcionario}
+                            onChange={e => {
+                                setFormData({ ...formData, funcionario: e.target.value });
+                                clearFormError('funcionario');
+                            }}
+                        >
+                            <option value="">
+                                {isLoadingFuncionarios
+                                    ? 'Carregando funcionários...'
+                                    : isFuncionariosError
+                                        ? 'Não foi possível carregar'
+                                        : employees.length === 0
+                                            ? 'Cadastre um funcionário ativo'
+                                            : 'Selecione...'}
+                            </option>
+                            {employees.map(f => <option key={f.id} value={f.nome}>{f.nome}</option>)}
+                        </select>
+                        {formErrors.funcionario ? (
+                            <span id="caixa-funcionario-error" className="field-error" role="alert">{formErrors.funcionario}</span>
+                        ) : (
+                            <span id="caixa-funcionario-hint" className="field-hint">
+                                {isFuncionariosError
+                                    ? 'Atualize a página para tentar carregar a lista novamente.'
+                                    : employees.length === 0 && !isLoadingFuncionarios
+                                        ? 'É necessário ter um funcionário ativo cadastrado.'
+                                        : 'Selecione quem está responsável pelo turno.'}
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="modal-section">
+                        <h3>Entradas e saídas <span>(R$)</span></h3>
+                        {formData.turno === 'tarde' && (
+                            <p className="field-hint" id="caixa-totais-dia-hint">
+                                Informe o total do dia em Pix PagBank, débito, crédito e alimentação.
+                                Ao salvar, o sistema desconta os valores da manhã da mesma data e registra apenas a diferença da tarde.
+                                O fechamento da manhã precisa estar salvo. Dinheiro e saídas devem ser apenas do turno da tarde.
+                            </p>
+                        )}
+                    </div>
+                    <div className="caixa-valores">
+                        {([
+                            ['dinheiro', 'Dinheiro'],
+                            ['pix', 'Pix PagBank'],
+                            ['debito', 'Débito'],
+                            ['credito', 'Crédito'],
+                            ['alimentacao', 'Alimentação'],
+                        ] as const).map(([key, label]) => {
+                            const totalDoDia = formData.turno === 'tarde' && key !== 'dinheiro';
+                            return (
+                                <div className="form-group" key={key}>
+                                    <label htmlFor={`caixa-${key}`}>
+                                        {label}{totalDoDia && <span> (total do dia)</span>}
+                                    </label>
+                                    <MoneyInput
+                                        id={`caixa-${key}`}
+                                        aria-describedby={totalDoDia ? 'caixa-totais-dia-hint' : undefined}
+                                        value={formData[key]}
+                                        onChange={v => setFormData({ ...formData, [key]: v.toString() })}
+                                    />
+                                </div>
+                            );
+                        })}
+                        <div className="form-group">
+                            <label htmlFor="caixa-saidas">Saídas</label>
+                            <MoneyInput
+                                id="caixa-saidas"
+                                value={formData.saidas}
+                                aria-invalid={Boolean(formErrors.saidas)}
+                                aria-describedby={formErrors.saidas ? 'caixa-saidas-error' : undefined}
+                                onChange={v => {
+                                    setFormData({ ...formData, saidas: v.toString() });
+                                    clearFormError('saidas');
+                                }}
+                            />
+                            {formErrors.saidas && <span id="caixa-saidas-error" className="field-error" role="alert">{formErrors.saidas}</span>}
+                        </div>
+                    </div>
+
+                    {hasSaidaValue && (
+                        <div className="form-group">
+                            <label htmlFor="caixa-saida-descricao">Nome da saída *</label>
+                            <input
+                                id="caixa-saida-descricao"
+                                required
+                                maxLength={200}
+                                aria-invalid={Boolean(formErrors.saidaDescricao)}
+                                aria-describedby="caixa-saida-descricao-hint"
+                                value={formData.saidaDescricao}
+                                onChange={e => {
+                                    setFormData({ ...formData, saidaDescricao: e.target.value });
+                                    clearFormError('saidaDescricao');
+                                }}
+                                placeholder="Ex.: compra de gelo"
+                            />
+                            <span id="caixa-saida-descricao-hint" className={formErrors.saidaDescricao ? 'field-error' : 'field-hint'} role={formErrors.saidaDescricao ? 'alert' : undefined}>
+                                {formErrors.saidaDescricao || 'Descreva o motivo da saída (até 200 caracteres).'}
+                            </span>
+                        </div>
+                    )}
+                </AppModal>
             )}
 
             <style jsx>{`
-                .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
-                .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; }
-                .saida-descricao-field { margin-top: 1rem; }
-                .field-hint,
-                .field-error { display: block; margin-top: 0.35rem; font-size: 0.75rem; line-height: 1.35; }
-                .field-hint { color: #64748b; }
-                .field-error { color: #b91c1c; font-weight: 600; }
-                input[aria-invalid="true"],
-                select[aria-invalid="true"] { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12); }
-                select:disabled { cursor: not-allowed; opacity: 0.7; }
                 .pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 1.5rem; border-top: 1px solid #f1f5f9; }
                 .status-badge { padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
                 .status-badge.manha { background: #eff6ff; color: #1e40af; }
                 .status-badge.tarde { background: #fffbeb; color: #92400e; }
-                @media (max-width: 768px) {
-                    .grid-2,
-                    .grid-3 { grid-template-columns: 1fr; }
-                }
             `}</style>
         </div>
     );
 }
-
